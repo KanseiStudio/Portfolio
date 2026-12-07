@@ -176,7 +176,6 @@ export default async function AdminCostsPage() {
   const linked = new Set(rows.map((r) => r.ficMatched).filter(Boolean))
   const ficUnlinked: FicSuggestion[] = ficSuppliers
     .filter((s) => !linked.has(s.name) && s.total > 0)
-    .slice(0, 12)
     .map((s) => {
       const lastKey = [...months].reverse().find((k) => (s.months[k] ?? 0) > 0) ?? months[11]
       const billedMonths = months.filter((k) => (s.months[k] ?? 0) > 0).length
