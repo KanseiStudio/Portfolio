@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { Saira } from "next/font/google"
 import { prisma } from "@/lib/prisma"
 import { AdminHeader } from "@/app/admin/_components/AdminHeader"
-import { CostsManager, type CostRow } from "@/app/admin/_components/CostsManager"
+import { CostsManager, type CostRow, type FicSuggestion } from "@/app/admin/_components/CostsManager"
 import { CostsChart, type ChartMonth } from "@/app/admin/_components/CostsChart"
 import {
   getProviderSpend,
@@ -15,6 +15,7 @@ import {
   type Provider,
 } from "@/lib/costs"
 import { catColor, COST_RED as RED } from "@/lib/cost-colors"
+import { findSupplier, getFicExpenses } from "@/lib/fic"
 
 export const metadata: Metadata = {
   title: "Costi strumenti · Admin",
@@ -43,10 +44,12 @@ function nextRenewal(d: Date | null, period: string, today: Date): Date | null {
 }
 
 export default async function AdminCostsPage() {
-  const [tools, spend] = await Promise.all([
+  const [tools, spend, fic] = await Promise.all([
     prisma.toolCost.findMany({ orderBy: [{ active: "desc" }, { category: "asc" }, { name: "asc" }] }),
     getProviderSpend(),
+    getFicExpenses(),
   ])
+  const ficSuppliers = fic.suppliers ?? []
 
   const rate = usdEurRate()
   const budget = monthlyBudgetEur()
@@ -77,9 +80,15 @@ export default async function AdminCostsPage() {
     const amount = Number(t.amount)
     const manual = monthlyEur({ amount, currency: t.currency, period: t.period, kind: t.kind }, rate)
     const auto = live(t.provider)
+    const supplier = !auto && t.ficSupplier ? findSupplier(ficSuppliers, t.ficSupplier) : undefined
+    // Priorità: API lette in automatico → fatture registrate in Fatture in Cloud → stima manuale.
+    // Con le fatture, i mesi passati sono gli importi reali; il mese in corso è la stima finché
+    // la fattura del mese non arriva (o la supera).
     const values = auto
       ? providerSeries(t.provider as Provider)
-      : months.map((k) => (t.startedOn && k < monthKey(t.startedOn) ? 0 : manual))
+      : supplier
+        ? months.map((k) => (k === thisKey ? Math.max(manual, supplier.months[k] ?? 0) : supplier.months[k] ?? 0))
+        : months.map((k) => (t.startedOn && k < monthKey(t.startedOn) ? 0 : manual))
     if (t.active) series.push({ category: t.category, values })
     const renew = nextRenewal(t.renewsOn, t.period, today)
     return {
@@ -94,6 +103,8 @@ export default async function AdminCostsPage() {
       startedOn: t.startedOn ? t.startedOn.toISOString().slice(0, 10) : "",
       nextRenewal: renew ? renew.toISOString().slice(0, 10) : null,
       provider: t.provider ?? "",
+      ficSupplier: t.ficSupplier ?? "",
+      ficMatched: supplier?.name ?? null,
       url: t.url ?? "",
       notes: t.notes ?? "",
       active: t.active,
@@ -122,6 +133,8 @@ export default async function AdminCostsPage() {
       startedOn: "",
       nextRenewal: null,
       provider: p,
+      ficSupplier: "",
+      ficMatched: null,
       url: "",
       notes: "Letta in automatico dalla chiave admin",
       active: true,
@@ -158,6 +171,25 @@ export default async function AdminCostsPage() {
     .filter((r) => r.days <= 45)
     .sort((a, b) => a.days - b.days)
     .slice(0, 6)
+
+  // Fornitori con spese in Fatture in Cloud che nessuno strumento usa ancora: da collegare con un clic.
+  const linked = new Set(rows.map((r) => r.ficMatched).filter(Boolean))
+  const ficUnlinked: FicSuggestion[] = ficSuppliers
+    .filter((s) => !linked.has(s.name) && s.total > 0)
+    .slice(0, 12)
+    .map((s) => {
+      const lastKey = [...months].reverse().find((k) => (s.months[k] ?? 0) > 0) ?? months[11]
+      const billedMonths = months.filter((k) => (s.months[k] ?? 0) > 0).length
+      return {
+        name: s.name,
+        total12: s.total,
+        avgMonthly: s.total / 12,
+        // una sola fattura nell'anno → probabilmente annuale
+        guessPeriod: billedMonths <= 2 ? "anno" : "mese",
+        lastAmount: s.months[lastKey] ?? 0,
+        lastMonth: lastKey,
+      }
+    })
 
   const providerNotes = (["anthropic", "openai"] as const)
     .map((p) => ({ p, s: spend[p] }))
@@ -222,6 +254,14 @@ export default async function AdminCostsPage() {
             </div>
           </div>
 
+          <p className="mt-4 text-sm text-[#62605c]">
+            Fatture in Cloud:{" "}
+            {!fic.configured
+              ? "non collegato (manca FIC_ACCESS_TOKEN su Vercel)."
+              : fic.error
+                ? `lettura non riuscita (${fic.error}).`
+                : `${ficSuppliers.length} fornitori con spese negli ultimi 12 mesi, ${linked.size} collegati agli strumenti.`}
+          </p>
           {providerNotes.length > 0 && (
             <ul className="mt-4 text-sm text-[#62605c] space-y-1">
               {providerNotes.map(({ p, s }) => (
@@ -277,7 +317,7 @@ export default async function AdminCostsPage() {
 
         <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] pb-[clamp(24px,4vw,56px)]">
           <h2 className="text-[22px] font-semibold mb-3.5">Tutti gli strumenti</h2>
-          <CostsManager rows={rows} />
+          <CostsManager rows={rows} ficUnlinked={ficUnlinked} />
         </section>
       </div>
     </main>

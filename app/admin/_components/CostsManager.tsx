@@ -21,6 +21,9 @@ export interface CostRow {
   startedOn: string
   nextRenewal: string | null
   provider: string
+  ficSupplier: string
+  /** Nome del fornitore trovato in Fatture in Cloud, se il collegamento funziona. */
+  ficMatched: string | null
   url: string
   notes: string
   active: boolean
@@ -29,6 +32,15 @@ export interface CostRow {
   monthToDateEur: number | null
   /** Riga generata dalla lettura automatica, senza voce nel database. */
   readOnly: boolean
+}
+
+export interface FicSuggestion {
+  name: string
+  total12: number
+  avgMonthly: number
+  guessPeriod: "mese" | "anno"
+  lastAmount: number
+  lastMonth: string
 }
 
 const KIND_LABEL: Record<string, string> = { abbonamento: "abbonamento", api: "api", una_tantum: "una tantum" }
@@ -46,6 +58,7 @@ const EMPTY: ToolCostInput = {
   renewsOn: "",
   startedOn: "",
   provider: "",
+  ficSupplier: "",
   url: "",
   notes: "",
   active: true,
@@ -58,7 +71,7 @@ const btn = "min-h-11 px-3 py-2 text-base font-semibold border border-[#dcd9d4] 
 const btnPri = "min-h-11 px-3 py-2 text-base font-semibold border text-white cursor-pointer"
 const lnk = "min-h-9 px-2.5 py-1 text-sm border border-[#dcd9d4] bg-white cursor-pointer"
 
-export function CostsManager({ rows }: { rows: CostRow[] }) {
+export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficUnlinked?: FicSuggestion[] }) {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("")
   const [editing, setEditing] = useState<{ id: string | null; data: ToolCostInput } | null>(null)
@@ -72,7 +85,7 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
     .filter((r) => (!category || r.category === category) && (!q || r.name.toLowerCase().includes(q)))
     .sort((a, b) => Number(b.active) - Number(a.active) || b.monthlyEur - a.monthlyEur)
 
-  function openEdit(r?: CostRow) {
+  function openEdit(r?: CostRow, prefill?: Partial<ToolCostInput>) {
     setError(null)
     setEditing(
       r
@@ -88,12 +101,13 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
               renewsOn: r.renewsOn,
               startedOn: r.startedOn,
               provider: r.provider,
+              ficSupplier: r.ficSupplier,
               url: r.url,
               notes: r.notes,
               active: r.active,
             },
           }
-        : { id: null, data: { ...EMPTY } }
+        : { id: null, data: { ...EMPTY, ...prefill } }
     )
     dlg.current?.showModal()
   }
@@ -160,7 +174,7 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
           <thead className="max-sm:hidden">
             <tr>
               {["Strumento", "Categoria", "Tipo", "Costo", "€ / mese", "Rinnovo", ""].map((h, i) => (
-                <th key={i} className={`px-3 py-2.5 border-b border-[#dcd9d4] text-sm font-semibold text-[#62605c] ${i === 3 || i === 4 ? "text-right" : "text-left"}`}>
+                <th key={i} className={`px-3 py-2.5 border-b border-[#dcd9d4] text-sm font-semibold text-[#62605c] whitespace-nowrap ${i === 3 || i === 4 ? "text-right" : "text-left"}`}>
                   {h}
                 </th>
               ))}
@@ -189,6 +203,16 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
                   <td data-l="Categoria" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px]">{r.category}</td>
                   <td data-l="Tipo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] whitespace-nowrap">
                     <span className="text-[13px] px-2 py-0.5 border border-[#dcd9d4]">{KIND_LABEL[r.kind] ?? r.kind}</span>
+                    {r.ficMatched && (
+                      <span className="ml-1.5 text-[13px] px-2 py-0.5 border border-[#0b0b0b]" title={`Importi dalle fatture di ${r.ficMatched}`}>
+                        fatture
+                      </span>
+                    )}
+                    {r.ficSupplier && !r.ficMatched && (
+                      <span className="ml-1.5 text-[13px] text-[#62605c]" title="Nessuna spesa con questo fornitore negli ultimi 12 mesi">
+                        fornitore non trovato
+                      </span>
+                    )}
                     {r.isLive && (
                       <span className="ml-1.5 text-[13px] px-2 py-0.5 border" style={{ borderColor: COST_RED, color: COST_RED }} title="Spesa letta in automatico">
                         live
@@ -226,6 +250,37 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
       <p className="mt-2 text-sm text-[#62605c]">
         Le API collegate con la chiave admin compaiono da sole. Per un abbonamento, la data di inizio serve a disegnare i mesi passati nel grafico.
       </p>
+
+      {ficUnlinked.length > 0 && (
+        <div className="mt-10">
+          <h3 className="text-[18px] font-semibold mb-1">Da Fatture in Cloud, non ancora collegati</h3>
+          <p className="text-sm text-[#62605c] mb-3">
+            Fornitori con spese registrate negli ultimi 12 mesi. Aggiungi quelli che sono strumenti: gli importi reali arriveranno dalle fatture.
+          </p>
+          <ul className="border-t border-[#dcd9d4]">
+            {ficUnlinked.map((f) => (
+              <li key={f.name} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_9em_auto] gap-3 items-center py-2 border-b border-[#dcd9d4] text-[15px]">
+                <span className="truncate">{f.name}</span>
+                <span className="max-sm:hidden text-right tabular-nums whitespace-nowrap text-[#62605c]">{eur(f.total12)} / 12 mesi</span>
+                <button
+                  type="button"
+                  className={lnk}
+                  onClick={() =>
+                    openEdit(undefined, {
+                      name: f.name,
+                      ficSupplier: f.name,
+                      period: f.guessPeriod,
+                      amount: (f.guessPeriod === "anno" ? f.total12 : f.lastAmount).toFixed(2),
+                    })
+                  }
+                >
+                  Aggiungi
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <dialog
         ref={dlg}
@@ -298,6 +353,21 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
                 </select>
               </label>
             </div>
+            <label className={lbl}>
+              Fornitore in Fatture in Cloud
+              <input
+                list="fic-suppliers"
+                placeholder="es. Adobe Systems Software Ireland"
+                className={ctl}
+                value={String(d.ficSupplier ?? "")}
+                onChange={(e) => set("ficSupplier", e.target.value)}
+              />
+              <datalist id="fic-suppliers">
+                {ficUnlinked.map((f) => (
+                  <option key={f.name} value={f.name} />
+                ))}
+              </datalist>
+            </label>
             <label className={lbl}>
               Link alla fatturazione
               <input type="url" placeholder="https://" className={ctl} value={String(d.url ?? "")} onChange={(e) => set("url", e.target.value)} />

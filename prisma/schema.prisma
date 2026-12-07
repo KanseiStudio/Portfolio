@@ -394,6 +394,7 @@ model ToolCost {
   renewsOn  DateTime? @map("renews_on") @db.Date
   startedOn DateTime? @map("started_on") @db.Date // da quando si paga: serve allo storico 12 mesi (null = da sempre)
   provider  String?   @db.VarChar(20)
+  ficSupplier String? @map("fic_supplier") @db.VarChar(200) // nome del fornitore in Fatture in Cloud: importi reali dalle spese registrate
   url       String?   @db.VarChar(500)
   notes     String?   @db.Text
   active    Boolean   @default(true)

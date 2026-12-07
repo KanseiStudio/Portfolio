@@ -27,8 +27,11 @@ export function CostsChart({ months, categories }: { months: ChartMonth[]; categ
   const { w: W, h: H } = size
   const totals = months.map((m) => categories.reduce((a, c) => a + (m.values[c] ?? 0), 0))
   const max = Math.max(1, ...totals)
-  const step = max > 500 ? 100 : max > 100 ? 50 : max > 20 ? 10 : 5
-  const top = Math.ceil(max / step) * step
+  // Tacca "tonda" (1, 2, 2,5, 5 × 10^n) così le 4 linee hanno valori leggibili.
+  const raw = max / 4
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const tick = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag
+  const top = tick * 4
   const padL = W < 520 ? 36 : 48
   const padB = 26
   const ih = Math.max(0, H - padB - 8)
