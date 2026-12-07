@@ -260,7 +260,13 @@ export default async function AdminCostsPage() {
               ? "non collegato (manca FIC_ACCESS_TOKEN su Vercel)."
               : fic.error
                 ? `lettura non riuscita (${fic.error}).`
-                : `${ficSuppliers.length} fornitori con spese negli ultimi 12 mesi, ${linked.size} collegati agli strumenti.`}
+                : `${ficSuppliers.length} fornitori con spese negli ultimi 12 mesi, ${linked.size} collegati agli strumenti.${
+                    fic.stats
+                      ? ` Letti ${fic.stats.inWindow} documenti${fic.stats.pending ? `, di cui ${fic.stats.pending} da registrare` : ""}${
+                          fic.stats.noSupplier ? `, ${fic.stats.noSupplier} senza fornitore` : ""
+                        }.${fic.stats.pendingError ? ` Documenti da registrare non letti (${fic.stats.pendingError}).` : ""}`
+                      : ""
+                  }`}
           </p>
           {providerNotes.length > 0 && (
             <ul className="mt-4 text-sm text-[#62605c] space-y-1">
