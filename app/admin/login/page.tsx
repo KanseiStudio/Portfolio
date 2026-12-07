@@ -26,7 +26,7 @@ export default async function AdminLoginPage() {
           </h1>
 
           {envConfigured ? (
-            <LoginForm />
+            <LoginForm withUsername={Boolean(process.env.ADMIN_USERNAME?.trim())} />
           ) : (
             <p className="text-small border border-ks-hairline-active p-4 opacity-70">
               Configura <code className="font-mono">ADMIN_PASSWORD</code> e{" "}

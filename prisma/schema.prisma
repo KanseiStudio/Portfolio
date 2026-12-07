@@ -377,3 +377,28 @@ model WorkArtifact {
   @@index([workId, position])
   @@map("work_artifacts")
 }
+
+// ---------- Costi strumenti (area admin /admin/costi) ----------
+// Abbonamenti, API e servizi dello studio. Solo admin: mai esposti nel sito pubblico.
+// `provider` = "anthropic" | "openai" → la spesa del mese viene letta in automatico
+// dalle Admin API (env ANTHROPIC_ADMIN_KEY / OPENAI_ADMIN_KEY); `amount` resta la stima manuale.
+
+model ToolCost {
+  id        String    @id @default(cuid())
+  name      String    @db.VarChar(160)
+  category  String    @db.VarChar(80)
+  kind      String    @default("abbonamento") @db.VarChar(20) // abbonamento | api | una_tantum
+  amount    Decimal   @db.Decimal(10, 2)
+  currency  String    @default("EUR") @db.VarChar(3) // EUR | USD
+  period    String    @default("mese") @db.VarChar(10) // mese | anno
+  renewsOn  DateTime? @map("renews_on") @db.Date
+  provider  String?   @db.VarChar(20)
+  url       String?   @db.VarChar(500)
+  notes     String?   @db.Text
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([active, category])
+  @@map("tool_costs")
+}

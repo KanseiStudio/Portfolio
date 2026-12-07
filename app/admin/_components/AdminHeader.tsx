@@ -1,10 +1,10 @@
 import Link from "next/link"
-import { Globe, LogOut, FolderOpen, Tags, AtSign, Zap, Settings2, Layers } from "lucide-react"
+import { Globe, LogOut, FolderOpen, Tags, AtSign, Zap, Settings2, Layers, Wallet } from "lucide-react"
 import { Container } from "@/components/atoms/Container"
 import { logoutAction } from "@/app/admin/_actions/auth"
 
 interface AdminHeaderProps {
-  active?: "projects" | "works" | "categories" | "contact" | "technologies" | "settings" | "dashboard"
+  active?: "projects" | "works" | "categories" | "contact" | "technologies" | "settings" | "costs" | "dashboard"
 }
 
 export function AdminHeader({ active }: AdminHeaderProps) {
@@ -53,6 +53,13 @@ export function AdminHeader({ active }: AdminHeaderProps) {
           >
             <Zap size={14} strokeWidth={1.5} />
             <span>Tecnologie</span>
+          </Link>
+          <Link
+            href="/admin/costi"
+            className={`inline-flex items-center gap-1.5 text-small font-medium hover:underline underline-offset-4 ${active === "costs" ? "opacity-100" : "opacity-60"}`}
+          >
+            <Wallet size={14} strokeWidth={1.5} />
+            <span>Costi</span>
           </Link>
           <Link
             href="/admin/settings"

@@ -16,3 +16,8 @@ export function getAdminSessionSecret(): string {
   }
   return secret
 }
+
+/** Username opzionale: se `ADMIN_USERNAME` è impostato, il login lo richiede insieme alla password. */
+export function getAdminUsername(): string | null {
+  return process.env.ADMIN_USERNAME?.trim() || null
+}
