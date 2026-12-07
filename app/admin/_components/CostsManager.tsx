@@ -209,7 +209,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
             ) : (
               filtered.map((r) => (
                 <tr key={r.id} className={`max-sm:grid max-sm:py-2.5 max-sm:border-b max-sm:border-[#dcd9d4] ${r.active ? "" : "opacity-45"}`}>
-                  <td data-l="Strumento" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px]">
+                  <td data-l="Strumento" className="sm:min-w-[13em] max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px]">
                     {r.url ? (
                       <a href={r.url} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4">
                         {r.name}
