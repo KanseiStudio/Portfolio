@@ -222,7 +222,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
       <AdminHeader active="costs" />
       <div className={`${saira.className} text-[#0b0b0b]`}>
         <div className="bg-[#0b0b0b] text-[#f2f2f2]">
-          <div className="mx-auto max-w-[1240px] px-[max(5vw,16px)] py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="px-[max(3vw,16px)] py-4 flex flex-wrap items-center justify-between gap-4">
             <p className="text-lg font-bold tracking-[0.02em]">
               KANSEI <b style={{ color: RED }}>STUDIO</b> · Costi strumenti
             </p>
@@ -230,7 +230,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
           </div>
         </div>
 
-        <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] py-[clamp(24px,4vw,56px)]">
+        <section className="px-[max(3vw,16px)] py-[clamp(24px,4vw,56px)]">
           <h1 className="text-[clamp(32px,5vw,50px)] leading-[1.05] font-semibold mb-1.5 [text-wrap:balance]">
             Questo mese spendi {eur(total)} in strumenti
           </h1>
@@ -322,7 +322,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
           )}
         </section>
 
-        <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] pb-[clamp(24px,4vw,56px)] grid gap-7 grid-cols-1 min-[821px]:grid-cols-2">
+        <section className="px-[max(3vw,16px)] pb-[clamp(24px,4vw,56px)] grid gap-7 grid-cols-1 min-[821px]:grid-cols-2">
           <div>
             <h2 className="text-[22px] font-semibold mb-3.5">Dove vanno i soldi</h2>
             {byCat.length === 0 ? (
@@ -361,7 +361,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
           </div>
         </section>
 
-        <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] pb-[clamp(24px,4vw,56px)]">
+        <section className="px-[max(3vw,16px)] pb-[clamp(24px,4vw,56px)]">
           <h2 className="text-[22px] font-semibold mb-3.5">Tutti gli strumenti</h2>
           <CostsManager rows={rows} ficUnlinked={ficUnlinked} />
         </section>
