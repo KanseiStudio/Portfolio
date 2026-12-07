@@ -15,6 +15,8 @@ export interface FicSupplier {
   /** Euro per mese, chiave "AAAA-MM". */
   months: Record<string, number>
   total: number
+  /** IVA totale delle fatture (euro), per proporre l'aliquota. */
+  vat: number
 }
 
 /** Conteggi per capire cosa ha letto la sincronizzazione (mostrati nella pagina). */
@@ -167,9 +169,17 @@ async function loadCompanyExpenses(token: string, company: { id: number; name: s
       return
     }
     const eur = toEur(netAmount(d), d.currency?.id === "USD" ? "USD" : "EUR")
-    const s = bySupplier.get(name) ?? { name, months: {}, total: 0 }
+    const cur = d.currency?.id === "USD" ? "USD" : "EUR"
+    const vat =
+      d.amount_vat != null
+        ? toEur(Number(d.amount_vat) || 0, cur)
+        : d.amount_gross != null && d.amount_net != null
+          ? toEur((Number(d.amount_gross) || 0) - (Number(d.amount_net) || 0), cur)
+          : 0
+    const s = bySupplier.get(name) ?? { name, months: {}, total: 0, vat: 0 }
     s.months[k] = (s.months[k] ?? 0) + eur
     s.total += eur
+    s.vat += vat
     bySupplier.set(name, s)
   }
   await readDocs(token, `/c/${company.id}/received_documents`, "spese", add(false))
@@ -210,7 +220,7 @@ async function loadExpenses(token: string): Promise<CompanyResult> {
 }
 
 // 1 ora di cache: le spese si registrano a mano o arrivano dallo SDI, non serve rileggerle a ogni visita.
-const cachedExpenses = unstable_cache(async () => loadExpenses(process.env.FIC_ACCESS_TOKEN!), ["fic-expenses-v3"], {
+const cachedExpenses = unstable_cache(async () => loadExpenses(process.env.FIC_ACCESS_TOKEN!), ["fic-expenses-v4"], {
   revalidate: 60 * 60,
 })
 

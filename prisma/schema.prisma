@@ -388,7 +388,8 @@ model ToolCost {
   name      String    @db.VarChar(160)
   category  String    @db.VarChar(80)
   kind      String    @default("abbonamento") @db.VarChar(20) // abbonamento | api | una_tantum
-  amount    Decimal   @db.Decimal(10, 2)
+  amount    Decimal   @db.Decimal(10, 2) // imponibile (IVA esclusa)
+  vatRate   Decimal?  @map("vat_rate") @db.Decimal(5, 2) // aliquota IVA in %, inserita a mano (null = non indicata, conta 0)
   currency  String    @default("EUR") @db.VarChar(3) // EUR | USD
   period    String    @default("mese") @db.VarChar(10) // mese | anno
   renewsOn  DateTime? @map("renews_on") @db.Date
