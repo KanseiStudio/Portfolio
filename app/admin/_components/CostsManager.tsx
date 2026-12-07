@@ -71,9 +71,13 @@ const btn = "min-h-11 px-3 py-2 text-base font-semibold border border-[#dcd9d4] 
 const btnPri = "min-h-11 px-3 py-2 text-base font-semibold border text-white cursor-pointer"
 const lnk = "min-h-9 px-2.5 py-1 text-sm border border-[#dcd9d4] bg-white cursor-pointer"
 
+const FIC_PREVIEW = 12
+
 export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficUnlinked?: FicSuggestion[] }) {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("")
+  const [ficSearch, setFicSearch] = useState("")
+  const [ficAll, setFicAll] = useState(false)
   const [editing, setEditing] = useState<{ id: string | null; data: ToolCostInput } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -84,6 +88,10 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
   const filtered = rows
     .filter((r) => (!category || r.category === category) && (!q || r.name.toLowerCase().includes(q)))
     .sort((a, b) => Number(b.active) - Number(a.active) || b.monthlyEur - a.monthlyEur)
+
+  const fq = ficSearch.trim().toLowerCase()
+  const ficMatches = fq ? ficUnlinked.filter((f) => f.name.toLowerCase().includes(fq)) : ficUnlinked
+  const ficShown = fq || ficAll ? ficMatches : ficMatches.slice(0, FIC_PREVIEW)
 
   function openEdit(r?: CostRow, prefill?: Partial<ToolCostInput>) {
     setError(null)
@@ -255,11 +263,20 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
         <div className="mt-10">
           <h3 className="text-[18px] font-semibold mb-1">Da Fatture in Cloud, non ancora collegati</h3>
           <p className="text-sm text-[#62605c] mb-3">
-            Fornitori con spese registrate negli ultimi 12 mesi. Aggiungi quelli che sono strumenti: gli importi reali arriveranno dalle fatture.
+            {ficUnlinked.length} fornitori con fatture negli ultimi 12 mesi. Aggiungi quelli che sono strumenti: gli importi reali arriveranno dalle fatture.
           </p>
+          <input
+            type="search"
+            aria-label="Cerca fornitore"
+            placeholder="Cerca fornitore"
+            value={ficSearch}
+            onChange={(e) => setFicSearch(e.target.value)}
+            className="mb-3 w-full sm:w-80 min-h-11 px-3 border border-[#dcd9d4] bg-white text-base"
+          />
+          {fq && ficMatches.length === 0 && <p className="text-sm text-[#62605c] mb-3">Nessun fornitore trovato.</p>}
           <ul className="border-t border-[#dcd9d4]">
-            {ficUnlinked.map((f) => (
-              <li key={f.name} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_9em_auto] gap-3 items-center py-2 border-b border-[#dcd9d4] text-[15px]">
+            {ficShown.map((f) => (
+              <li key={f.name} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center py-2 border-b border-[#dcd9d4] text-[15px]">
                 <span className="truncate">{f.name}</span>
                 <span className="max-sm:hidden text-right tabular-nums whitespace-nowrap text-[#62605c]">{eur(f.total12)} / 12 mesi</span>
                 <button
@@ -279,6 +296,11 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
               </li>
             ))}
           </ul>
+          {!fq && ficUnlinked.length > FIC_PREVIEW && (
+            <button type="button" className={`${lnk} mt-3`} onClick={() => setFicAll((v) => !v)}>
+              {ficAll ? "Mostra meno" : `Mostra tutti (${ficUnlinked.length})`}
+            </button>
+          )}
         </div>
       )}
 
