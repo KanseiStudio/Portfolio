@@ -23,9 +23,16 @@ export interface FicExpenses {
   error?: string
 }
 
-class FicError extends Error {}
+class FicError extends Error {
+  constructor(
+    message: string,
+    readonly status = 0
+  ) {
+    super(message)
+  }
+}
 
-async function ficGet<T>(path: string, token: string): Promise<T> {
+async function ficGet<T>(path: string, token: string, step: string): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     cache: "no-store",
@@ -38,18 +45,23 @@ async function ficGet<T>(path: string, token: string): Promise<T> {
     } catch {
       /* corpo non JSON */
     }
-    throw new FicError(`HTTP ${res.status}${detail ? ` · ${detail}` : ""}`)
+    throw new FicError(`${step}: HTTP ${res.status}${detail ? ` · ${detail}` : ""}`, res.status)
   }
   return (await res.json()) as T
 }
 
-async function companyId(token: string): Promise<number> {
+/**
+ * Aziende da provare. /user/companies elenca TUTTE le aziende dell'utente, ma il token personale
+ * vale solo per quelle scelte in "Applicazioni collegate": sulle altre l'API risponde 403.
+ * Con FIC_COMPANY_ID si usa solo quella.
+ */
+async function companyIds(token: string): Promise<{ id: number; name: string }[]> {
   const fromEnv = Number(process.env.FIC_COMPANY_ID)
-  if (Number.isFinite(fromEnv) && fromEnv > 0) return fromEnv
-  const body = await ficGet<{ data: { companies: { id: number }[] } }>("/user/companies", token)
-  const id = body.data.companies[0]?.id
-  if (!id) throw new FicError("Nessuna azienda collegata al token")
-  return id
+  if (Number.isFinite(fromEnv) && fromEnv > 0) return [{ id: fromEnv, name: "FIC_COMPANY_ID" }]
+  const body = await ficGet<{ data: { companies: { id: number; name?: string }[] } }>("/user/companies", token, "elenco aziende")
+  const list = body.data.companies.map((c) => ({ id: c.id, name: c.name ?? String(c.id) }))
+  if (list.length === 0) throw new FicError("Nessuna azienda collegata al token")
+  return list
 }
 
 interface ReceivedDoc {
@@ -59,8 +71,7 @@ interface ReceivedDoc {
   currency?: { id?: string | null } | null
 }
 
-async function loadExpenses(token: string): Promise<FicSupplier[]> {
-  const cid = await companyId(token)
+async function loadCompanyExpenses(token: string, cid: number): Promise<FicSupplier[]> {
   const keys = last12Months()
   const from = `${keys[0]}-01`
   const bySupplier = new Map<string, FicSupplier>()
@@ -75,7 +86,8 @@ async function loadExpenses(token: string): Promise<FicSupplier[]> {
     })
     const body = await ficGet<{ data: ReceivedDoc[]; current_page: number; last_page: number }>(
       `/c/${cid}/received_documents?${qs}`,
-      token
+      token,
+      "spese"
     )
     for (const d of body.data) {
       const name = d.entity?.name?.trim()
@@ -91,6 +103,26 @@ async function loadExpenses(token: string): Promise<FicSupplier[]> {
     if (body.current_page >= body.last_page) break
   }
   return [...bySupplier.values()].sort((a, b) => b.total - a.total)
+}
+
+async function loadExpenses(token: string): Promise<FicSupplier[]> {
+  const companies = await companyIds(token)
+  let last: unknown
+  for (const c of companies) {
+    try {
+      return await loadCompanyExpenses(token, c.id)
+    } catch (err) {
+      // 403 su un'azienda non autorizzata per questo token: si prova la successiva.
+      if (err instanceof FicError && err.status === 403 && companies.length > 1) {
+        last = err
+        continue
+      }
+      throw err
+    }
+  }
+  throw last instanceof FicError
+    ? new FicError(`${last.message} (provate ${companies.length} aziende)`, 403)
+    : new FicError("Nessuna azienda accessibile")
 }
 
 // 1 ora di cache: le spese si registrano a mano o arrivano dallo SDI, non serve rileggerle a ogni visita.
