@@ -104,6 +104,11 @@ export default async function AdminDashboardPage() {
             href="/admin/technologies"
           />
           <ActionCard
+            title="Costi strumenti"
+            description="Abbonamenti, API e servizi: spesa del mese, rinnovi e budget"
+            href="/admin/costi"
+          />
+          <ActionCard
             title="Impostazioni sito"
             description="Configura la musica ambientale e altre opzioni globali del sito"
             href="/admin/settings"
