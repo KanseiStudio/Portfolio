@@ -188,7 +188,64 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
         </p>
       )}
 
-      <div className="overflow-x-auto">
+      {/* Mobile: schede compatte. */}
+      <ul className="sm:hidden bg-white border border-[#dcd9d4]">
+        {filtered.length === 0 ? (
+          <li className="px-3 py-6 text-sm text-[#62605c]">
+            {rows.length === 0 ? "Nessuno strumento ancora. Aggiungi il primo con il pulsante Aggiungi." : "Nessuno strumento trovato."}
+          </li>
+        ) : (
+          filtered.map((r) => (
+            <li key={r.id} className={`px-3 py-3 border-b border-[#dcd9d4] last:border-b-0 ${r.active ? "" : "opacity-45"}`}>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="min-w-0 font-semibold text-[16px] leading-tight">
+                  {r.url ? (
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">
+                      {r.name}
+                    </a>
+                  ) : (
+                    r.name
+                  )}
+                </p>
+                <p className="shrink-0 text-[18px] font-semibold tabular-nums">{eur(r.monthlyGrossEur)}</p>
+              </div>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#62605c]">
+                <span>{r.category}</span>
+                <span>· {KIND_LABEL[r.kind] ?? r.kind}</span>
+                {r.ficMatched && <span className="px-1.5 border border-[#0b0b0b] text-[#0b0b0b]">fatture</span>}
+                {r.isLive && (
+                  <span className="px-1.5 border" style={{ borderColor: COST_RED, color: COST_RED }}>
+                    live
+                  </span>
+                )}
+                <span className="ml-auto">al mese con IVA</span>
+              </p>
+              <p className="mt-1 flex flex-wrap gap-x-1.5 text-[13px] text-[#62605c] tabular-nums [&>span]:whitespace-nowrap">
+                <span>Senza IVA {eur(r.monthlyEur)}</span>
+                {r.vatRate !== null && <span>· IVA {r.vatRate.toLocaleString("it-IT")}%</span>}
+                {r.vatRate === null && !r.readOnly && <span>· IVA da inserire</span>}
+                {r.isLive && r.monthToDateEur !== null && <span>· {eur(r.monthToDateEur)} finora</span>}
+                {r.nextRenewal && <span>· rinnovo {fmtDate(r.nextRenewal)}</span>}
+              </p>
+              {!r.readOnly && (
+                <p className="mt-1.5 flex gap-4 text-sm">
+                  <button type="button" className="min-h-8 underline underline-offset-4" onClick={() => openEdit(r)}>
+                    Modifica
+                  </button>
+                  <button type="button" className="min-h-8 underline underline-offset-4" onClick={() => toggle(r)}>
+                    {r.active ? "Disattiva" : "Riattiva"}
+                  </button>
+                  <button type="button" className="min-h-8 underline underline-offset-4" style={{ color: COST_RED }} onClick={() => remove(r)}>
+                    Elimina
+                  </button>
+                </p>
+              )}
+            </li>
+          ))
+        )}
+      </ul>
+
+      <div className="overflow-x-auto max-sm:hidden">
         <table className="w-full border-collapse bg-white border border-[#dcd9d4] max-sm:text-[13px]">
           <thead className="max-sm:hidden">
             <tr>
