@@ -27,7 +27,14 @@ export interface CostRow {
   url: string
   notes: string
   active: boolean
+  /** Aliquota IVA in % (null = non indicata). */
+  vatRate: number | null
+  /** Imponibile al mese. */
   monthlyEur: number
+  /** Con IVA al mese. */
+  monthlyGrossEur: number
+  /** Importo del prossimo rinnovo in euro (con o senza IVA secondo la vista). */
+  renewalEur: number
   isLive: boolean
   monthToDateEur: number | null
   /** Riga generata dalla lettura automatica, senza voce nel database. */
@@ -36,6 +43,8 @@ export interface CostRow {
 
 export interface FicSuggestion {
   name: string
+  /** Aliquota ricavata dalle fatture (IVA / imponibile). */
+  vatRate: number | null
   total12: number
   avgMonthly: number
   guessPeriod: "mese" | "anno"
@@ -53,6 +62,7 @@ const EMPTY: ToolCostInput = {
   category: "",
   kind: "abbonamento",
   amount: "",
+  vatRate: "",
   currency: "EUR",
   period: "mese",
   renewsOn: "",
@@ -104,6 +114,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
               category: r.category,
               kind: r.kind as ToolCostInput["kind"],
               amount: String(r.amount),
+              vatRate: r.vatRate === null ? "" : String(r.vatRate),
               currency: r.currency as ToolCostInput["currency"],
               period: r.period as ToolCostInput["period"],
               renewsOn: r.renewsOn,
@@ -181,8 +192,8 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
         <table className="w-full border-collapse bg-white border border-[#dcd9d4] max-sm:text-[13px]">
           <thead className="max-sm:hidden">
             <tr>
-              {["Strumento", "Categoria", "Tipo", "Costo", "€ / mese", "Rinnovo", ""].map((h, i) => (
-                <th key={i} className={`px-3 py-2.5 border-b border-[#dcd9d4] text-sm font-semibold text-[#62605c] whitespace-nowrap ${i === 3 || i === 4 ? "text-right" : "text-left"}`}>
+              {["Strumento", "Categoria", "Tipo", "Costo", "Senza IVA / mese", "IVA", "Con IVA / mese", "Rinnovo", ""].map((h, i) => (
+                <th key={i} className={`px-3 py-2.5 border-b border-[#dcd9d4] text-sm font-semibold text-[#62605c] whitespace-nowrap ${i >= 3 && i <= 6 ? "text-right" : "text-left"}`}>
                   {h}
                 </th>
               ))}
@@ -191,7 +202,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-sm text-[#62605c]">
+                <td colSpan={9} className="px-3 py-6 text-sm text-[#62605c]">
                   {rows.length === 0 ? "Nessuno strumento ancora. Aggiungi il primo abbonamento con il pulsante Aggiungi." : "Nessuno strumento trovato."}
                 </td>
               </tr>
@@ -232,7 +243,9 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                       ? `${eur(r.monthToDateEur)} finora`
                       : `${r.amount.toFixed(2)} ${r.currency}/${r.period}`}
                   </td>
-                  <td data-l="€ / mese" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">{eur(r.monthlyEur)}</td>
+                  <td data-l="Senza IVA" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">{eur(r.monthlyEur)}</td>
+                  <td data-l="IVA" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap text-[#62605c]">{r.vatRate === null ? (r.readOnly ? "" : "—") : `${r.vatRate.toLocaleString("it-IT")}%`}</td>
+                  <td data-l="Con IVA" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">{eur(r.monthlyGrossEur)}</td>
                   <td data-l="Rinnovo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] whitespace-nowrap">{fmtDate(r.nextRenewal)}</td>
                   <td data-l="" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] whitespace-nowrap text-right">
                     {!r.readOnly && (
@@ -286,6 +299,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                     openEdit(undefined, {
                       name: f.name,
                       ficSupplier: f.name,
+                      vatRate: f.vatRate === null ? "" : String(f.vatRate),
                       period: f.guessPeriod,
                       amount: (f.guessPeriod === "anno" ? f.total12 : f.lastAmount).toFixed(2),
                     })
@@ -335,10 +349,14 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                 </select>
               </label>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
               <label className={lbl}>
-                {d.kind === "api" ? "Stima mensile" : "Importo"}
+                {d.kind === "api" ? "Stima mensile (senza IVA)" : "Importo senza IVA"}
                 <input required type="number" step="0.01" min="0" inputMode="decimal" className={ctl} value={String(d.amount ?? "")} onChange={(e) => set("amount", e.target.value)} />
+              </label>
+              <label className={lbl}>
+                IVA %
+                <input type="number" step="0.01" min="0" max="100" inputMode="decimal" placeholder="es. 22" className={ctl} value={String(d.vatRate ?? "")} onChange={(e) => set("vatRate", e.target.value)} />
               </label>
               <label className={lbl}>
                 Valuta

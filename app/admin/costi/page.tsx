@@ -43,7 +43,16 @@ function nextRenewal(d: Date | null, period: string, today: Date): Date | null {
   return r
 }
 
-export default async function AdminCostsPage() {
+/** Arrotonda l'aliquota proposta alle più comuni (0, 4, 5, 10, 22) se vicina. */
+function guessVat(net: number, vat: number): number | null {
+  if (net <= 0) return null
+  const r = (vat / net) * 100
+  const near = [0, 4, 5, 10, 22].find((x) => Math.abs(x - r) < 1)
+  return near ?? Math.round(r * 100) / 100
+}
+
+export default async function AdminCostsPage({ searchParams }: { searchParams: Promise<{ iva?: string }> }) {
+  const withVat = (await searchParams).iva === "con"
   const [tools, spend, fic] = await Promise.all([
     prisma.toolCost.findMany({ orderBy: [{ active: "desc" }, { category: "asc" }, { name: "asc" }] }),
     getProviderSpend(),
@@ -75,9 +84,12 @@ export default async function AdminCostsPage() {
   }
 
   // ---- righe della tabella + serie per il grafico ----
-  const series: { category: string; values: number[] }[] = []
+  // values = imponibile; gross = con IVA (aliquota della voce).
+  const series: { category: string; values: number[]; gross: number[] }[] = []
   const rows: CostRow[] = tools.map((t) => {
     const amount = Number(t.amount)
+    const vatRate = t.vatRate === null ? null : Number(t.vatRate)
+    const vf = 1 + (vatRate ?? 0) / 100
     const manual = monthlyEur({ amount, currency: t.currency, period: t.period, kind: t.kind }, rate)
     const auto = live(t.provider)
     const supplier = !auto && t.ficSupplier ? findSupplier(ficSuppliers, t.ficSupplier) : undefined
@@ -89,7 +101,7 @@ export default async function AdminCostsPage() {
       : supplier
         ? months.map((k) => (k === thisKey ? Math.max(manual, supplier.months[k] ?? 0) : supplier.months[k] ?? 0))
         : months.map((k) => (t.startedOn && k < monthKey(t.startedOn) ? 0 : manual))
-    if (t.active) series.push({ category: t.category, values })
+    if (t.active) series.push({ category: t.category, values, gross: values.map((v) => v * vf) })
     const renew = nextRenewal(t.renewsOn, t.period, today)
     return {
       id: t.id,
@@ -108,7 +120,10 @@ export default async function AdminCostsPage() {
       url: t.url ?? "",
       notes: t.notes ?? "",
       active: t.active,
+      vatRate,
       monthlyEur: t.active ? values[11] : 0,
+      monthlyGrossEur: t.active ? values[11] * vf : 0,
+      renewalEur: toEur(amount, t.currency, rate) * (withVat ? vf : 1),
       isLive: Boolean(auto),
       monthToDateEur: auto ? toEur(auto.monthToDateUsd ?? 0, "USD", rate) : null,
       readOnly: false,
@@ -120,7 +135,7 @@ export default async function AdminCostsPage() {
     const s = live(p)
     if (!s || tools.some((t) => t.provider === p && t.active)) continue
     const values = providerSeries(p)
-    series.push({ category: "AI", values })
+    series.push({ category: "AI", values, gross: values })
     rows.push({
       id: `auto-${p}`,
       name: PROVIDER_LABEL[p],
@@ -138,15 +153,19 @@ export default async function AdminCostsPage() {
       url: "",
       notes: "Letta in automatico dalla chiave admin",
       active: true,
+      vatRate: null,
       monthlyEur: values[11],
+      monthlyGrossEur: values[11],
+      renewalEur: 0,
       isLive: true,
       monthToDateEur: toEur(s.monthToDateUsd ?? 0, "USD", rate),
       readOnly: true,
     })
   }
 
+  const pick = (s: (typeof series)[number]) => (withVat ? s.gross : s.values)
   const categories = Object.entries(
-    series.reduce<Record<string, number>>((acc, s) => ((acc[s.category] = (acc[s.category] ?? 0) + s.values[11]), acc), {})
+    series.reduce<Record<string, number>>((acc, s) => ((acc[s.category] = (acc[s.category] ?? 0) + pick(s)[11]), acc), {})
   )
     .sort((a, b) => b[1] - a[1])
     .map(([c]) => c)
@@ -154,12 +173,15 @@ export default async function AdminCostsPage() {
   const chart: ChartMonth[] = months.map((k, i) => {
     const [y, m] = k.split("-").map(Number)
     const values: Record<string, number> = {}
-    for (const s of series) values[s.category] = (values[s.category] ?? 0) + s.values[i]
+    for (const s of series) values[s.category] = (values[s.category] ?? 0) + pick(s)[i]
     return { key: k, label: new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("it-IT", { month: "short", timeZone: "UTC" }), values }
   })
 
   const monthTotal = (i: number) => Object.values(chart[i].values).reduce((a, b) => a + b, 0)
   const total = monthTotal(11)
+  const totalNet = series.reduce((a, s) => a + s.values[11], 0)
+  const totalGross = series.reduce((a, s) => a + s.gross[11], 0)
+  const missingVat = rows.filter((r) => r.active && !r.readOnly && r.vatRate === null).length
   const delta = total - monthTotal(10)
   const activeCount = rows.filter((r) => r.active).length
   const byCat = categories.map((c) => [c, chart[11].values[c] ?? 0] as const).filter(([, v]) => v > 0)
@@ -181,6 +203,7 @@ export default async function AdminCostsPage() {
       const billedMonths = months.filter((k) => (s.months[k] ?? 0) > 0).length
       return {
         name: s.name,
+        vatRate: guessVat(s.total, s.vat),
         total12: s.total,
         avgMonthly: s.total / 12,
         // una sola fattura nell'anno → probabilmente annuale
@@ -211,13 +234,26 @@ export default async function AdminCostsPage() {
           <h1 className="text-[clamp(32px,5vw,50px)] leading-[1.05] font-semibold mb-1.5 [text-wrap:balance]">
             Questo mese spendi {eur(total)} in strumenti
           </h1>
-          <p className="text-[#62605c] mb-6">
-            Abbonamenti, API e servizi, convertiti in euro (1 USD = {rate.toLocaleString("it-IT")} €).
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <p className="text-[#62605c]">
+              {withVat ? "IVA inclusa" : "IVA esclusa"}. Abbonamenti, API e servizi, convertiti in euro (1 USD = {rate.toLocaleString("it-IT")} €).
+            </p>
+            <nav aria-label="IVA" className="inline-flex border border-[#dcd9d4] bg-white text-sm font-semibold">
+              <a href="?iva=senza" aria-current={!withVat ? "page" : undefined} className="min-h-10 px-3 inline-flex items-center" style={!withVat ? { background: "#0b0b0b", color: "#fff" } : undefined}>
+                Senza IVA
+              </a>
+              <a href="?iva=con" aria-current={withVat ? "page" : undefined} className="min-h-10 px-3 inline-flex items-center" style={withVat ? { background: "#0b0b0b", color: "#fff" } : undefined}>
+                Con IVA
+              </a>
+            </nav>
+          </div>
 
           <div className="grid gap-7 grid-cols-1 min-[821px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-stretch">
             <div className="grid gap-3.5 content-start">
               <Kpi label="Totale mese corrente" value={eur(total)}>
+                <span className="block text-[#62605c]">
+                  {withVat ? `Imponibile ${eur(totalNet)}` : `Con IVA ${eur(totalGross)}`} · IVA {eur(totalGross - totalNet)}
+                </span>
                 <span style={{ color: delta > 0 ? RED : "#62605c" }}>
                   {delta > 0 ? "+" : "−"}
                   {eur(Math.abs(delta))}
@@ -253,6 +289,11 @@ export default async function AdminCostsPage() {
             </div>
           </div>
 
+          {missingVat > 0 && (
+            <p className="mt-4 text-sm text-[#62605c]">
+              {missingVat === 1 ? "1 strumento non ha" : `${missingVat} strumenti non hanno`} l&apos;aliquota IVA: nel totale con IVA {missingVat === 1 ? "conta" : "contano"} senza IVA. Aggiungila da Modifica.
+            </p>
+          )}
           <p className="mt-4 text-sm text-[#62605c]">
             Fatture in Cloud:{" "}
             {!fic.configured
@@ -312,7 +353,7 @@ export default async function AdminCostsPage() {
                       {r.days === 0 ? "oggi" : r.days === 1 ? "domani" : `tra ${r.days} gg`}
                     </span>
                     <span className="truncate">{r.name}</span>
-                    <span className="tabular-nums whitespace-nowrap">{eur(toEur(r.amount, r.currency, rate))}</span>
+                    <span className="tabular-nums whitespace-nowrap">{eur(r.renewalEur)}</span>
                   </li>
                 ))}
               </ul>

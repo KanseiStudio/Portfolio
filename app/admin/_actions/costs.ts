@@ -18,6 +18,7 @@ const toolCostSchema = z.object({
   category: z.string().trim().min(1, "Categoria obbligatoria").max(80),
   kind: z.enum(["abbonamento", "api", "una_tantum"]),
   amount: z.coerce.number().min(0, "Importo non valido").max(99_999_999),
+  vatRate: z.preprocess(emptyToNull, z.coerce.number().min(0, "IVA non valida").max(100, "IVA non valida").nullable()),
   currency: z.enum(["EUR", "USD"]),
   period: z.enum(["mese", "anno"]),
   renewsOn: z.preprocess(emptyToNull, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").nullable()),
@@ -37,6 +38,7 @@ function toData(d: z.output<typeof toolCostSchema>) {
   return {
     ...d,
     amount: d.amount.toFixed(2),
+    vatRate: d.vatRate === null ? null : d.vatRate.toFixed(2),
     renewsOn: d.renewsOn ? new Date(`${d.renewsOn}T00:00:00Z`) : null,
     startedOn: d.startedOn ? new Date(`${d.startedOn}T00:00:00Z`) : null,
   }
