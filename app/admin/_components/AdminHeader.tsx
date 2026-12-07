@@ -11,7 +11,7 @@ export function AdminHeader({ active }: AdminHeaderProps) {
   return (
     <header className="sticky top-0 z-50 border-b border-ks-hairline-active bg-ks-bg/95 backdrop-blur-[8px]">
       <Container className="py-4 flex items-center justify-between gap-6">
-        <nav className="flex items-center gap-6">
+        <nav className="flex items-center gap-6 min-w-0 overflow-x-auto">
           <Link
             href="/admin"
             className="text-eyebrow font-mono uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity"

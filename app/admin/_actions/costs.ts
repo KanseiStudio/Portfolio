@@ -21,6 +21,7 @@ const toolCostSchema = z.object({
   currency: z.enum(["EUR", "USD"]),
   period: z.enum(["mese", "anno"]),
   renewsOn: z.preprocess(emptyToNull, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").nullable()),
+  startedOn: z.preprocess(emptyToNull, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").nullable()),
   provider: z.preprocess(emptyToNull, z.enum(["anthropic", "openai"]).nullable()),
   url: z.preprocess(emptyToNull, z.string().url("URL non valido — usa https://").max(500).nullable()),
   notes: z.preprocess(emptyToNull, z.string().max(2000).nullable()),
@@ -36,6 +37,7 @@ function toData(d: z.output<typeof toolCostSchema>) {
     ...d,
     amount: d.amount.toFixed(2),
     renewsOn: d.renewsOn ? new Date(`${d.renewsOn}T00:00:00Z`) : null,
+    startedOn: d.startedOn ? new Date(`${d.startedOn}T00:00:00Z`) : null,
   }
 }
 

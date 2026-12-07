@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache"
+
 
 /**
  * Costi strumenti — helper lato server per /admin/costi.
@@ -39,6 +41,8 @@ export function monthlyEur(
 export interface ProviderSpend {
   provider: Provider
   configured: boolean
+  /** Spesa in USD per mese, chiave "AAAA-MM" (UTC), ultimi 12 mesi incluso il corrente. */
+  monthsUsd?: Record<string, number>
   /** Spesa in USD dal 1° del mese corrente (UTC) a oggi. */
   monthToDateUsd?: number
   /** Spesa in USD del mese precedente intero. */
@@ -46,93 +50,130 @@ export interface ProviderSpend {
   error?: string
 }
 
-function monthStarts(now = new Date()) {
-  const thisMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
-  return { thisMonth, lastMonth }
+export const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+
+/** Le chiavi "AAAA-MM" degli ultimi 12 mesi, dal più vecchio al corrente. */
+export function last12Months(now = new Date()): string[] {
+  return Array.from({ length: 12 }, (_, i) => monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1))))
 }
 
-const REVALIDATE = 60 * 60 // 1 ora: i report dei fornitori si aggiornano comunque con ritardo
+function windowStart(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1))
+}
+
+class ProviderError extends Error {}
+
+/** Messaggio leggibile da una risposta di errore (codice HTTP + codice/messaggio del fornitore, mai la chiave). */
+async function describeError(res: Response): Promise<string> {
+  let detail = ""
+  try {
+    const body = (await res.json()) as { error?: { code?: string; type?: string; message?: string } }
+    const e = body.error
+    detail = e?.code || e?.type || ""
+    if (e?.message) detail += (detail ? ": " : "") + e.message.slice(0, 160)
+  } catch {
+    /* corpo non JSON */
+  }
+  return `HTTP ${res.status}${detail ? ` · ${detail}` : ""}`
+}
+
+/** fetch con un solo nuovo tentativo sui 429 (rispetta Retry-After fino a 5 s). */
+async function getJson<T>(url: URL, headers: Record<string, string>): Promise<T> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, { headers, cache: "no-store" })
+    if (res.ok) return (await res.json()) as T
+    if (res.status === 429 && attempt === 0) {
+      const wait = Math.min(5, Number(res.headers.get("retry-after")) || 2)
+      await new Promise((r) => setTimeout(r, wait * 1000))
+      continue
+    }
+    throw new ProviderError(await describeError(res))
+  }
+  throw new ProviderError("HTTP 429")
+}
 
 /** Anthropic Admin API — GET /v1/organizations/cost_report. `amount` è in centesimi (stringa decimale). */
-async function anthropicSpend(key: string): Promise<ProviderSpend> {
-  const { thisMonth, lastMonth } = monthStarts()
-  let mtd = 0
-  let prev = 0
+async function anthropicMonths(key: string): Promise<Record<string, number>> {
+  const months: Record<string, number> = {}
   let page: string | null = null
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 14; i++) {
     const url = new URL("https://api.anthropic.com/v1/organizations/cost_report")
-    url.searchParams.set("starting_at", lastMonth.toISOString())
+    url.searchParams.set("starting_at", windowStart().toISOString())
     url.searchParams.set("bucket_width", "1d")
     url.searchParams.set("limit", "31")
     if (page) url.searchParams.set("page", page)
-    const res = await fetch(url, {
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
-      next: { revalidate: REVALIDATE },
-    })
-    if (!res.ok) return { provider: "anthropic", configured: true, error: `HTTP ${res.status}` }
-    const body = (await res.json()) as {
+    const body = await getJson<{
       data: { starting_at: string; results: { amount: string }[] }[]
       has_more: boolean
       next_page: string | null
-    }
-    for (const bucket of body.data) {
-      const cents = bucket.results.reduce((s, r) => s + (Number(r.amount) || 0), 0)
-      if (new Date(bucket.starting_at) >= thisMonth) mtd += cents
-      else prev += cents
+    }>(url, { "x-api-key": key, "anthropic-version": "2023-06-01" })
+    for (const b of body.data) {
+      const k = monthKey(new Date(b.starting_at))
+      months[k] = (months[k] ?? 0) + b.results.reduce((s, r) => s + (Number(r.amount) || 0), 0) / 100
     }
     if (!body.has_more || !body.next_page) break
     page = body.next_page
   }
-  return { provider: "anthropic", configured: true, monthToDateUsd: mtd / 100, lastMonthUsd: prev / 100 }
+  return months
 }
 
 /** OpenAI Admin API — GET /v1/organization/costs. `amount.value` è in dollari. */
-async function openaiSpend(key: string): Promise<ProviderSpend> {
-  const { thisMonth, lastMonth } = monthStarts()
-  let mtd = 0
-  let prev = 0
+async function openaiMonths(key: string): Promise<Record<string, number>> {
+  const months: Record<string, number> = {}
   let page: string | null = null
   for (let i = 0; i < 4; i++) {
     const url = new URL("https://api.openai.com/v1/organization/costs")
-    url.searchParams.set("start_time", String(Math.floor(lastMonth.getTime() / 1000)))
+    url.searchParams.set("start_time", String(Math.floor(windowStart().getTime() / 1000)))
     url.searchParams.set("bucket_width", "1d")
-    url.searchParams.set("limit", "62")
+    url.searchParams.set("limit", "180")
     if (page) url.searchParams.set("page", page)
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${key}` },
-      next: { revalidate: REVALIDATE },
-    })
-    if (!res.ok) return { provider: "openai", configured: true, error: `HTTP ${res.status}` }
-    const body = (await res.json()) as {
+    const body = await getJson<{
       data: { start_time: number; results: { amount?: { value?: number } }[] }[]
       has_more: boolean
       next_page: string | null
-    }
-    for (const bucket of body.data) {
-      const usd = bucket.results.reduce((s, r) => s + (Number(r.amount?.value) || 0), 0)
-      if (bucket.start_time * 1000 >= thisMonth.getTime()) mtd += usd
-      else prev += usd
+    }>(url, { Authorization: `Bearer ${key}` })
+    for (const b of body.data) {
+      const k = monthKey(new Date(b.start_time * 1000))
+      months[k] = (months[k] ?? 0) + b.results.reduce((s, r) => s + (Number(r.amount?.value) || 0), 0)
     }
     if (!body.has_more || !body.next_page) break
     page = body.next_page
   }
-  return { provider: "openai", configured: true, monthToDateUsd: mtd, lastMonthUsd: prev }
+  return months
 }
 
+// Cache di 1 ora per fornitore: i report si aggiornano comunque con ritardo, ed evita i 429
+// ricaricando la pagina. Un errore non viene messo in cache (unstable_cache non salva le eccezioni).
+const REVALIDATE = 60 * 60
+const cachedAnthropic = unstable_cache(
+  async () => anthropicMonths(process.env.ANTHROPIC_ADMIN_KEY!),
+  ["costs-anthropic-months-v2"],
+  { revalidate: REVALIDATE }
+)
+const cachedOpenai = unstable_cache(
+  async () => openaiMonths(process.env.OPENAI_ADMIN_KEY!),
+  ["costs-openai-months-v2"],
+  { revalidate: REVALIDATE }
+)
+
 export async function getProviderSpend(): Promise<Record<Provider, ProviderSpend>> {
-  const run = async (p: Provider, key: string | undefined, fn: (k: string) => Promise<ProviderSpend>) => {
-    if (!key) return { provider: p, configured: false } satisfies ProviderSpend
+  const now = new Date()
+  const thisKey = monthKey(now)
+  const lastKey = monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)))
+  const run = async (p: Provider, key: string | undefined, fn: () => Promise<Record<string, number>>): Promise<ProviderSpend> => {
+    if (!key) return { provider: p, configured: false }
     try {
-      return await fn(key)
+      const monthsUsd = await fn()
+      return { provider: p, configured: true, monthsUsd, monthToDateUsd: monthsUsd[thisKey] ?? 0, lastMonthUsd: monthsUsd[lastKey] ?? 0 }
     } catch (err) {
+      const msg = err instanceof ProviderError ? err.message : "Connessione non riuscita"
       console.error(`[costs] ${p} spend error:`, err instanceof Error ? err.message : err)
-      return { provider: p, configured: true, error: "Connessione non riuscita" } satisfies ProviderSpend
+      return { provider: p, configured: true, error: msg }
     }
   }
   const [anthropic, openai] = await Promise.all([
-    run("anthropic", process.env.ANTHROPIC_ADMIN_KEY, anthropicSpend),
-    run("openai", process.env.OPENAI_ADMIN_KEY, openaiSpend),
+    run("anthropic", process.env.ANTHROPIC_ADMIN_KEY, cachedAnthropic),
+    run("openai", process.env.OPENAI_ADMIN_KEY, cachedOpenai),
   ])
   return { anthropic, openai }
 }
