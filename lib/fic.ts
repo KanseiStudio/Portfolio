@@ -86,6 +86,9 @@ interface ReceivedDoc {
   amount_gross?: number | null
   amount_vat?: number | null
   entity?: { name?: string | null } | null
+  /** Solo nei documenti da registrare: il fornitore non sta in entity. */
+  supplier_name?: string | null
+  subject?: string | null
   currency?: { id?: string | null } | null
 }
 
@@ -99,6 +102,16 @@ interface CompanyResult {
  * "fields" può togliere i dati del fornitore. Si leggono le spese dalla più recente
  * e ci si ferma quando si esce dalla finestra dei 12 mesi.
  */
+/**
+ * Nome fornitore: entity.name (spese registrate), supplier_name (documenti da registrare),
+ * altrimenti dall'oggetto "Fattura 123 da FORNITORE".
+ */
+function supplierName(d: ReceivedDoc): string | undefined {
+  const direct = d.entity?.name?.trim() || d.supplier_name?.trim()
+  if (direct) return direct
+  return d.subject?.match(/\sda\s+(.+)$/i)?.[1]?.trim() || undefined
+}
+
 /** Imponibile: amount_net, altrimenti lordo meno IVA, altrimenti lordo. */
 function netAmount(d: ReceivedDoc): number {
   if (d.amount_net != null) return Number(d.amount_net) || 0
@@ -148,7 +161,7 @@ async function loadCompanyExpenses(token: string, company: { id: number; name: s
     if (!k || !keys.includes(k)) return
     stats.inWindow++
     if (pending) stats.pending++
-    const name = d.entity?.name?.trim()
+    const name = supplierName(d)
     if (!name) {
       stats.noSupplier++
       return
@@ -197,7 +210,7 @@ async function loadExpenses(token: string): Promise<CompanyResult> {
 }
 
 // 1 ora di cache: le spese si registrano a mano o arrivano dallo SDI, non serve rileggerle a ogni visita.
-const cachedExpenses = unstable_cache(async () => loadExpenses(process.env.FIC_ACCESS_TOKEN!), ["fic-expenses-v2"], {
+const cachedExpenses = unstable_cache(async () => loadExpenses(process.env.FIC_ACCESS_TOKEN!), ["fic-expenses-v3"], {
   revalidate: 60 * 60,
 })
 
