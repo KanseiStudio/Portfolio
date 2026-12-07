@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useTransition } from "react"
-import { Pencil, Plus, Trash2, EyeOff, Eye, Radio } from "lucide-react"
+import { useRef, useState, useTransition } from "react"
 import {
   saveToolCostAction,
   deleteToolCostAction,
   setToolCostActiveAction,
   type ToolCostInput,
 } from "@/app/admin/_actions/costs"
+import { COST_RED } from "@/lib/cost-colors"
 
 export interface CostRow {
   id: string
@@ -18,8 +18,8 @@ export interface CostRow {
   currency: string
   period: string
   renewsOn: string
+  startedOn: string
   nextRenewal: string | null
-  daysToRenewal: number | null
   provider: string
   url: string
   notes: string
@@ -27,19 +27,11 @@ export interface CostRow {
   monthlyEur: number
   isLive: boolean
   monthToDateEur: number | null
+  /** Riga generata dalla lettura automatica, senza voce nel database. */
+  readOnly: boolean
 }
 
-export interface ProviderRow {
-  provider: "anthropic" | "openai"
-  label: string
-  configured: boolean
-  error: string | null
-  monthToDateEur: number | null
-  lastMonthEur: number | null
-  linked: boolean
-}
-
-const KIND_LABEL: Record<string, string> = { abbonamento: "Abbonamento", api: "API", una_tantum: "Una tantum" }
+const KIND_LABEL: Record<string, string> = { abbonamento: "abbonamento", api: "api", una_tantum: "una tantum" }
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" })
 const fmtDate = (s: string | null) => (s ? s.split("-").reverse().join("/") : "")
@@ -52,15 +44,19 @@ const EMPTY: ToolCostInput = {
   currency: "EUR",
   period: "mese",
   renewsOn: "",
+  startedOn: "",
   provider: "",
   url: "",
   notes: "",
   active: true,
 }
 
-const field =
-  "w-full border border-ks-hairline-active bg-transparent px-3 py-2 text-small font-body focus:outline-none focus:border-ks-fg/40"
-const label = "grid gap-1 text-small"
+// Controlli del prototipo: 44px, bordo chiaro, fondo bianco.
+const ctl = "min-h-11 px-3 py-2 text-base border border-[#dcd9d4] bg-white text-[#0b0b0b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e30613]"
+const lbl = "grid gap-1 text-sm text-[#62605c]"
+const btn = "min-h-11 px-3 py-2 text-base font-semibold border border-[#dcd9d4] bg-white cursor-pointer disabled:opacity-50"
+const btnPri = "min-h-11 px-3 py-2 text-base font-semibold border text-white cursor-pointer"
+const lnk = "min-h-9 px-2.5 py-1 text-sm border border-[#dcd9d4] bg-white cursor-pointer"
 
 export function CostsManager({ rows }: { rows: CostRow[] }) {
   const [search, setSearch] = useState("")
@@ -68,6 +64,7 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
   const [editing, setEditing] = useState<{ id: string | null; data: ToolCostInput } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const dlg = useRef<HTMLDialogElement>(null)
 
   const categories = [...new Set(rows.map((r) => r.category))].sort()
   const q = search.toLowerCase()
@@ -89,6 +86,7 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
               currency: r.currency as ToolCostInput["currency"],
               period: r.period as ToolCostInput["period"],
               renewsOn: r.renewsOn,
+              startedOn: r.startedOn,
               provider: r.provider,
               url: r.url,
               notes: r.notes,
@@ -97,6 +95,12 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
           }
         : { id: null, data: { ...EMPTY } }
     )
+    dlg.current?.showModal()
+  }
+
+  function close() {
+    dlg.current?.close()
+    setEditing(null)
   }
 
   function set<K extends keyof ToolCostInput>(k: K, v: ToolCostInput[K]) {
@@ -108,7 +112,7 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
     if (!editing) return
     startTransition(async () => {
       const res = await saveToolCostAction(editing.id, editing.data)
-      if (res.ok) setEditing(null)
+      if (res.ok) close()
       else setError(res.error)
     })
   }
@@ -128,217 +132,200 @@ export function CostsManager({ rows }: { rows: CostRow[] }) {
     })
   }
 
+  const d = editing?.data
+
   return (
     <div className={isPending ? "opacity-60 pointer-events-none" : ""}>
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <input
-          type="search"
-          placeholder="Cerca strumento…"
-          aria-label="Cerca strumento"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={`${field} w-64`}
-        />
-        <select aria-label="Filtra per categoria" value={category} onChange={(e) => setCategory(e.target.value)} className={`${field} w-auto`}>
+      <div className="flex flex-wrap gap-2.5 mb-3.5 items-center">
+        <input type="search" placeholder="Cerca strumento" aria-label="Cerca strumento" value={search} onChange={(e) => setSearch(e.target.value)} className={`${ctl} w-full sm:w-64`} />
+        <select aria-label="Filtra per categoria" value={category} onChange={(e) => setCategory(e.target.value)} className={ctl}>
           <option value="">Tutte le categorie</option>
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
-        <button
-          type="button"
-          onClick={() => openEdit()}
-          className="ml-auto inline-flex items-center gap-2 border border-ks-fg bg-ks-fg text-ks-bg px-4 py-2 text-small font-medium hover:bg-ks-bg hover:text-ks-fg transition-colors"
-        >
-          <Plus size={14} strokeWidth={1.5} /> Aggiungi strumento
+        <button type="button" onClick={() => openEdit()} className={btnPri} style={{ background: COST_RED, borderColor: COST_RED }}>
+          Aggiungi
         </button>
       </div>
 
       {error && !editing && (
-        <p className="mb-4 text-small" role="alert" style={{ color: "#b91c1c" }}>
+        <p className="mb-3 text-sm" role="alert" style={{ color: COST_RED }}>
           {error}
         </p>
       )}
 
-      {editing && (
-        <form onSubmit={submit} className="mb-10 border border-ks-hairline-active p-6 grid gap-4 md:grid-cols-2">
-          <p className="md:col-span-2 font-display text-xl">{editing.id ? "Modifica strumento" : "Nuovo strumento"}</p>
-          <label className={label}>
-            Nome
-            <input required className={field} value={editing.data.name} onChange={(e) => set("name", e.target.value)} />
-          </label>
-          <label className={label}>
-            Categoria
-            <input
-              required
-              list="cost-categories"
-              placeholder="AI, Hosting, Design…"
-              className={field}
-              value={editing.data.category}
-              onChange={(e) => set("category", e.target.value)}
-            />
-            <datalist id="cost-categories">
-              {categories.map((c) => (
-                <option key={c} value={c} />
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse bg-white border border-[#dcd9d4] max-sm:text-[13px]">
+          <thead className="max-sm:hidden">
+            <tr>
+              {["Strumento", "Categoria", "Tipo", "Costo", "€ / mese", "Rinnovo", ""].map((h, i) => (
+                <th key={i} className={`px-3 py-2.5 border-b border-[#dcd9d4] text-sm font-semibold text-[#62605c] ${i === 3 || i === 4 ? "text-right" : "text-left"}`}>
+                  {h}
+                </th>
               ))}
-            </datalist>
-          </label>
-          <label className={label}>
-            Tipo
-            <select className={field} value={editing.data.kind} onChange={(e) => set("kind", e.target.value as ToolCostInput["kind"])}>
-              <option value="abbonamento">Abbonamento</option>
-              <option value="api">API (consumo)</option>
-              <option value="una_tantum">Una tantum</option>
-            </select>
-          </label>
-          <div className="grid grid-cols-[1fr_6rem_8rem] gap-3">
-            <label className={label}>
-              {editing.data.kind === "api" ? "Stima mensile" : "Importo"}
-              <input
-                required
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                className={field}
-                value={String(editing.data.amount ?? "")}
-                onChange={(e) => set("amount", e.target.value)}
-              />
-            </label>
-            <label className={label}>
-              Valuta
-              <select className={field} value={editing.data.currency} onChange={(e) => set("currency", e.target.value as ToolCostInput["currency"])}>
-                <option>EUR</option>
-                <option>USD</option>
-              </select>
-            </label>
-            <label className={label}>
-              Periodo
-              <select className={field} value={editing.data.period} onChange={(e) => set("period", e.target.value as ToolCostInput["period"])}>
-                <option value="mese">al mese</option>
-                <option value="anno">all&apos;anno</option>
-              </select>
-            </label>
-          </div>
-          <label className={label}>
-            Data di rinnovo
-            <input type="date" className={field} value={String(editing.data.renewsOn ?? "")} onChange={(e) => set("renewsOn", e.target.value)} />
-          </label>
-          <label className={label}>
-            Lettura automatica
-            <select className={field} value={String(editing.data.provider ?? "")} onChange={(e) => set("provider", e.target.value)}>
-              <option value="">Nessuna (importo manuale)</option>
-              <option value="anthropic">Anthropic API</option>
-              <option value="openai">OpenAI API</option>
-            </select>
-          </label>
-          <label className={label}>
-            Link alla fatturazione
-            <input type="url" placeholder="https://" className={field} value={String(editing.data.url ?? "")} onChange={(e) => set("url", e.target.value)} />
-          </label>
-          <label className={label}>
-            Note
-            <input className={field} value={String(editing.data.notes ?? "")} onChange={(e) => set("notes", e.target.value)} />
-          </label>
-          <label className="flex items-center gap-2 text-small">
-            <input type="checkbox" checked={Boolean(editing.data.active)} onChange={(e) => set("active", e.target.checked)} />
-            Attivo (conta nel totale)
-          </label>
-          {error && (
-            <p className="md:col-span-2 text-small" role="alert" style={{ color: "#b91c1c" }}>
-              {error}
-            </p>
-          )}
-          <div className="md:col-span-2 flex gap-3">
-            <button type="submit" className="border border-ks-fg bg-ks-fg text-ks-bg px-4 py-2 text-small font-medium hover:bg-ks-bg hover:text-ks-fg transition-colors">
-              Salva
-            </button>
-            <button type="button" onClick={() => setEditing(null)} className="border border-ks-hairline-active px-4 py-2 text-small hover:bg-ks-fg/5">
-              Annulla
-            </button>
-          </div>
-        </form>
-      )}
-
-      {filtered.length === 0 ? (
-        <p className="text-base opacity-60 py-8">
-          {rows.length === 0 ? "Nessuno strumento ancora. Aggiungi il primo abbonamento o la prima API." : "Nessuno strumento trovato."}
-        </p>
-      ) : (
-        <div className="overflow-x-auto border border-ks-hairline-active">
-          <table className="w-full text-small">
-            <thead>
-              <tr className="border-b border-ks-hairline-active text-left">
-                {["Strumento", "Categoria", "Tipo", "Costo", "€ / mese", "Rinnovo", ""].map((h, i) => (
-                  <th key={i} className={`px-4 py-3 text-eyebrow font-mono uppercase tracking-widest text-xs opacity-60 font-normal ${i === 3 || i === 4 ? "text-right" : ""}`}>
-                    {h}
-                  </th>
-                ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-3 py-6 text-sm text-[#62605c]">
+                  {rows.length === 0 ? "Nessuno strumento ancora. Aggiungi il primo abbonamento con il pulsante Aggiungi." : "Nessuno strumento trovato."}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-ks-hairline-active">
-              {filtered.map((r) => (
-                <tr key={r.id} className={r.active ? "" : "opacity-45"}>
-                  <td className="px-4 py-3">
+            ) : (
+              filtered.map((r) => (
+                <tr key={r.id} className={`max-sm:grid max-sm:py-2.5 max-sm:border-b max-sm:border-[#dcd9d4] ${r.active ? "" : "opacity-45"}`}>
+                  <td data-l="Strumento" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px]">
                     {r.url ? (
-                      <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline underline-offset-4">
+                      <a href={r.url} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4">
                         {r.name}
                       </a>
                     ) : (
-                      <span className="font-medium">{r.name}</span>
+                      r.name
                     )}
-                    {r.notes && <span className="block opacity-60">{r.notes}</span>}
+                    {r.notes && <span className="block text-sm text-[#62605c]">{r.notes}</span>}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{r.category}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {KIND_LABEL[r.kind] ?? r.kind}
+                  <td data-l="Categoria" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px]">{r.category}</td>
+                  <td data-l="Tipo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] whitespace-nowrap">
+                    <span className="text-[13px] px-2 py-0.5 border border-[#dcd9d4]">{KIND_LABEL[r.kind] ?? r.kind}</span>
                     {r.isLive && (
-                      <span className="ml-2 inline-flex items-center gap-1 opacity-60" title="Spesa letta in automatico">
-                        <Radio size={12} strokeWidth={1.5} /> live
+                      <span className="ml-1.5 text-[13px] px-2 py-0.5 border" style={{ borderColor: COST_RED, color: COST_RED }} title="Spesa letta in automatico">
+                        live
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
-                    {r.amount.toLocaleString("it-IT", { minimumFractionDigits: 2 })} {r.currency}/{r.period}
+                  <td data-l="Costo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">
+                    {r.isLive && r.monthToDateEur !== null
+                      ? `${eur(r.monthToDateEur)} finora`
+                      : `${r.amount.toFixed(2)} ${r.currency}/${r.period}`}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
-                    {eur(r.monthlyEur)}
-                    {r.monthToDateEur !== null && <span className="block opacity-60">{eur(r.monthToDateEur)} finora</span>}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{fmtDate(r.nextRenewal)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1">
-                      <IconBtn label="Modifica" onClick={() => openEdit(r)}>
-                        <Pencil size={14} strokeWidth={1.5} />
-                      </IconBtn>
-                      <IconBtn label={r.active ? "Disattiva" : "Riattiva"} onClick={() => toggle(r)}>
-                        {r.active ? <EyeOff size={14} strokeWidth={1.5} /> : <Eye size={14} strokeWidth={1.5} />}
-                      </IconBtn>
-                      <IconBtn label="Elimina" onClick={() => remove(r)}>
-                        <Trash2 size={14} strokeWidth={1.5} />
-                      </IconBtn>
-                    </div>
+                  <td data-l="€ / mese" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">{eur(r.monthlyEur)}</td>
+                  <td data-l="Rinnovo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] whitespace-nowrap">{fmtDate(r.nextRenewal)}</td>
+                  <td data-l="" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] whitespace-nowrap text-right">
+                    {!r.readOnly && (
+                      <span className="inline-flex gap-1.5">
+                        <button type="button" className={lnk} onClick={() => openEdit(r)}>
+                          Modifica
+                        </button>
+                        <button type="button" className={lnk} onClick={() => toggle(r)}>
+                          {r.active ? "Disattiva" : "Riattiva"}
+                        </button>
+                        <button type="button" className={lnk} onClick={() => remove(r)}>
+                          Elimina
+                        </button>
+                      </span>
+                    )}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-sm text-[#62605c]">
+        Le API collegate con la chiave admin compaiono da sole. Per un abbonamento, la data di inizio serve a disegnare i mesi passati nel grafico.
+      </p>
 
-function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="inline-flex h-9 w-9 items-center justify-center hover:bg-ks-fg/5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-ks-fg"
-    >
-      {children}
-    </button>
+      <dialog
+        ref={dlg}
+        onClose={() => setEditing(null)}
+        className="m-auto border border-[#dcd9d4] bg-white text-[#0b0b0b] p-6 max-w-[460px] w-[calc(100%-32px)] backdrop:bg-black/60"
+      >
+        {d && (
+          <form onSubmit={submit} className="grid gap-3">
+            <h2 className="text-[22px] font-semibold">{editing?.id ? "Modifica strumento" : "Nuovo strumento"}</h2>
+            <label className={lbl}>
+              Nome
+              <input required className={ctl} value={String(d.name ?? "")} onChange={(e) => set("name", e.target.value)} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={lbl}>
+                Categoria
+                <input required list="cost-categories" placeholder="AI, Hosting…" className={ctl} value={String(d.category ?? "")} onChange={(e) => set("category", e.target.value)} />
+                <datalist id="cost-categories">
+                  {categories.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </label>
+              <label className={lbl}>
+                Tipo
+                <select className={ctl} value={d.kind} onChange={(e) => set("kind", e.target.value as ToolCostInput["kind"])}>
+                  <option value="abbonamento">abbonamento</option>
+                  <option value="api">api</option>
+                  <option value="una_tantum">una tantum</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={lbl}>
+                {d.kind === "api" ? "Stima mensile" : "Importo"}
+                <input required type="number" step="0.01" min="0" inputMode="decimal" className={ctl} value={String(d.amount ?? "")} onChange={(e) => set("amount", e.target.value)} />
+              </label>
+              <label className={lbl}>
+                Valuta
+                <select className={ctl} value={d.currency} onChange={(e) => set("currency", e.target.value as ToolCostInput["currency"])}>
+                  <option>EUR</option>
+                  <option>USD</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={lbl}>
+                Periodo
+                <select className={ctl} value={d.period} onChange={(e) => set("period", e.target.value as ToolCostInput["period"])}>
+                  <option value="mese">al mese</option>
+                  <option value="anno">all&apos;anno</option>
+                </select>
+              </label>
+              <label className={lbl}>
+                Rinnovo
+                <input type="date" className={ctl} value={String(d.renewsOn ?? "")} onChange={(e) => set("renewsOn", e.target.value)} />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={lbl}>
+                Attivo da
+                <input type="date" className={ctl} value={String(d.startedOn ?? "")} onChange={(e) => set("startedOn", e.target.value)} />
+              </label>
+              <label className={lbl}>
+                Lettura automatica
+                <select className={ctl} value={String(d.provider ?? "")} onChange={(e) => set("provider", e.target.value)}>
+                  <option value="">nessuna</option>
+                  <option value="anthropic">Anthropic API</option>
+                  <option value="openai">OpenAI API</option>
+                </select>
+              </label>
+            </div>
+            <label className={lbl}>
+              Link alla fatturazione
+              <input type="url" placeholder="https://" className={ctl} value={String(d.url ?? "")} onChange={(e) => set("url", e.target.value)} />
+            </label>
+            <label className={lbl}>
+              Note
+              <input className={ctl} value={String(d.notes ?? "")} onChange={(e) => set("notes", e.target.value)} />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={Boolean(d.active)} onChange={(e) => set("active", e.target.checked)} />
+              Attivo (conta nel totale)
+            </label>
+            {error && (
+              <p className="text-sm" role="alert" style={{ color: COST_RED }}>
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              <button type="submit" className={btnPri} style={{ background: COST_RED, borderColor: COST_RED }} disabled={isPending}>
+                Salva
+              </button>
+              <button type="button" className={btn} onClick={close}>
+                Chiudi
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </div>
   )
 }

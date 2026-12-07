@@ -1,9 +1,20 @@
 import type { Metadata } from "next"
+import { Saira } from "next/font/google"
 import { prisma } from "@/lib/prisma"
-import { Container } from "@/components/atoms/Container"
 import { AdminHeader } from "@/app/admin/_components/AdminHeader"
-import { CostsManager, type CostRow, type ProviderRow } from "@/app/admin/_components/CostsManager"
-import { getProviderSpend, monthlyBudgetEur, monthlyEur, toEur, usdEurRate } from "@/lib/costs"
+import { CostsManager, type CostRow } from "@/app/admin/_components/CostsManager"
+import { CostsChart, type ChartMonth } from "@/app/admin/_components/CostsChart"
+import {
+  getProviderSpend,
+  last12Months,
+  monthKey,
+  monthlyBudgetEur,
+  monthlyEur,
+  toEur,
+  usdEurRate,
+  type Provider,
+} from "@/lib/costs"
+import { catColor, COST_RED as RED } from "@/lib/cost-colors"
 
 export const metadata: Metadata = {
   title: "Costi strumenti · Admin",
@@ -11,6 +22,11 @@ export const metadata: Metadata = {
 }
 
 export const dynamic = "force-dynamic"
+
+// Stessa lettera del prototipo approvato: Saira, nero, rosso Kansei come unico accento.
+const saira = Saira({ subsets: ["latin"], weight: ["300", "400", "600", "700"], display: "swap" })
+
+const PROVIDER_LABEL: Record<Provider, string> = { anthropic: "Anthropic API", openai: "OpenAI API" }
 
 const eur = (n: number) =>
   n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: n >= 1000 ? 0 : 2 })
@@ -38,14 +54,33 @@ export default async function AdminCostsPage() {
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate()
   const dayOfMonth = now.getUTCDate()
+  const months = last12Months(now)
+  const thisKey = monthKey(now)
 
+  const live = (p: string | null) => {
+    if (!p) return null
+    const s = spend[p as Provider]
+    return s && s.monthsUsd && !s.error ? s : null
+  }
+  /** Serie dei 12 mesi in euro per un fornitore letto in automatico; il mese corrente è proiettato a fine mese. */
+  const providerSeries = (p: Provider) => {
+    const s = live(p)!
+    return months.map((k) => {
+      const usd = s.monthsUsd![k] ?? 0
+      return toEur(k === thisKey ? (usd / dayOfMonth) * daysInMonth : usd, "USD", rate)
+    })
+  }
+
+  // ---- righe della tabella + serie per il grafico ----
+  const series: { category: string; values: number[] }[] = []
   const rows: CostRow[] = tools.map((t) => {
     const amount = Number(t.amount)
     const manual = monthlyEur({ amount, currency: t.currency, period: t.period, kind: t.kind }, rate)
-    const auto = t.provider ? spend[t.provider as keyof typeof spend] : undefined
-    const live = auto?.monthToDateUsd !== undefined && !auto.error
-    // Con la lettura automatica, la quota del mese è la proiezione a fine mese della spesa reale.
-    const projected = live ? toEur((auto!.monthToDateUsd! / dayOfMonth) * daysInMonth, "USD", rate) : null
+    const auto = live(t.provider)
+    const values = auto
+      ? providerSeries(t.provider as Provider)
+      : months.map((k) => (t.startedOn && k < monthKey(t.startedOn) ? 0 : manual))
+    if (t.active) series.push({ category: t.category, values })
     const renew = nextRenewal(t.renewsOn, t.period, today)
     return {
       id: t.id,
@@ -56,166 +91,205 @@ export default async function AdminCostsPage() {
       currency: t.currency,
       period: t.period,
       renewsOn: t.renewsOn ? t.renewsOn.toISOString().slice(0, 10) : "",
+      startedOn: t.startedOn ? t.startedOn.toISOString().slice(0, 10) : "",
       nextRenewal: renew ? renew.toISOString().slice(0, 10) : null,
-      daysToRenewal: renew ? Math.round((renew.getTime() - today.getTime()) / 864e5) : null,
       provider: t.provider ?? "",
       url: t.url ?? "",
       notes: t.notes ?? "",
       active: t.active,
-      monthlyEur: t.active ? (projected ?? manual) : 0,
-      isLive: live,
-      monthToDateEur: live ? toEur(auto!.monthToDateUsd!, "USD", rate) : null,
+      monthlyEur: t.active ? values[11] : 0,
+      isLive: Boolean(auto),
+      monthToDateEur: auto ? toEur(auto.monthToDateUsd ?? 0, "USD", rate) : null,
+      readOnly: false,
     }
   })
 
-  const active = rows.filter((r) => r.active)
-  const total = active.reduce((s, r) => s + r.monthlyEur, 0)
-  const byCat = Object.entries(
-    active.reduce<Record<string, number>>((acc, r) => ((acc[r.category] = (acc[r.category] ?? 0) + r.monthlyEur), acc), {})
-  ).sort((a, b) => b[1] - a[1])
+  // Le API collegate con la chiave contano sempre, anche senza una voce in tabella.
+  for (const p of ["anthropic", "openai"] as const) {
+    const s = live(p)
+    if (!s || tools.some((t) => t.provider === p && t.active)) continue
+    const values = providerSeries(p)
+    series.push({ category: "AI", values })
+    rows.push({
+      id: `auto-${p}`,
+      name: PROVIDER_LABEL[p],
+      category: "AI",
+      kind: "api",
+      amount: s.monthToDateUsd ?? 0,
+      currency: "USD",
+      period: "mese",
+      renewsOn: "",
+      startedOn: "",
+      nextRenewal: null,
+      provider: p,
+      url: "",
+      notes: "Letta in automatico dalla chiave admin",
+      active: true,
+      monthlyEur: values[11],
+      isLive: true,
+      monthToDateEur: toEur(s.monthToDateUsd ?? 0, "USD", rate),
+      readOnly: true,
+    })
+  }
 
-  const providers: ProviderRow[] = (["anthropic", "openai"] as const).map((p) => ({
-    provider: p,
-    label: p === "anthropic" ? "Anthropic API" : "OpenAI API",
-    configured: spend[p].configured,
-    error: spend[p].error ?? null,
-    monthToDateEur: spend[p].monthToDateUsd !== undefined ? toEur(spend[p].monthToDateUsd!, "USD", rate) : null,
-    lastMonthEur: spend[p].lastMonthUsd !== undefined ? toEur(spend[p].lastMonthUsd!, "USD", rate) : null,
-    linked: rows.some((r) => r.provider === p),
-  }))
+  const categories = Object.entries(
+    series.reduce<Record<string, number>>((acc, s) => ((acc[s.category] = (acc[s.category] ?? 0) + s.values[11]), acc), {})
+  )
+    .sort((a, b) => b[1] - a[1])
+    .map(([c]) => c)
 
-  const upcoming = active
-    .filter((r) => r.daysToRenewal !== null && r.daysToRenewal <= 45 && r.kind !== "api")
-    .sort((a, b) => a.daysToRenewal! - b.daysToRenewal!)
-    .slice(0, 8)
+  const chart: ChartMonth[] = months.map((k, i) => {
+    const [y, m] = k.split("-").map(Number)
+    const values: Record<string, number> = {}
+    for (const s of series) values[s.category] = (values[s.category] ?? 0) + s.values[i]
+    return { key: k, label: new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("it-IT", { month: "short", timeZone: "UTC" }), values }
+  })
 
+  const monthTotal = (i: number) => Object.values(chart[i].values).reduce((a, b) => a + b, 0)
+  const total = monthTotal(11)
+  const delta = total - monthTotal(10)
+  const activeCount = rows.filter((r) => r.active).length
+  const byCat = categories.map((c) => [c, chart[11].values[c] ?? 0] as const).filter(([, v]) => v > 0)
   const pct = budget ? (total / budget) * 100 : null
+
+  const upcoming = rows
+    .filter((r) => r.active && r.nextRenewal && r.kind !== "api")
+    .map((r) => ({ ...r, days: Math.round((new Date(`${r.nextRenewal}T00:00:00Z`).getTime() - today.getTime()) / 864e5) }))
+    .filter((r) => r.days <= 45)
+    .sort((a, b) => a.days - b.days)
+    .slice(0, 6)
+
+  const providerNotes = (["anthropic", "openai"] as const)
+    .map((p) => ({ p, s: spend[p] }))
+    .filter(({ s }) => !s.configured || s.error)
 
   return (
     <main>
       <AdminHeader active="costs" />
-      <Container className="py-16">
-        <p className="text-eyebrow font-mono uppercase tracking-widest opacity-60">Costi strumenti</p>
-        <h1 className="mt-4 font-display text-4xl lg:text-5xl leading-tight">
-          Questo mese spendi {eur(total)} in strumenti
-        </h1>
-        <p className="mt-4 text-small opacity-70 max-w-xl">
-          Abbonamenti, API e servizi in euro (cambio USD→EUR {rate.toLocaleString("it-IT")}). Le API collegate
-          usano la spesa reale del mese, proiettata a fine mese.
-        </p>
-
-        {/* KPI */}
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Kpi label="Totale mese" value={eur(total)} note={`${active.length} strumenti attivi`} />
-          <Kpi label="Proiezione annua" value={eur(total * 12)} note="Al ritmo di questo mese" />
-          <div className="border border-ks-hairline-active p-6">
-            <p className="text-eyebrow font-mono uppercase tracking-widest opacity-60">Budget mensile</p>
-            {budget ? (
-              <>
-                <p className="mt-3 font-display text-3xl tabular-nums">{eur(budget)}</p>
-                <div className="mt-4 h-2 bg-ks-fg/10">
-                  <div className="h-full bg-ks-fg" style={{ width: `${Math.min(100, pct!)}%` }} />
-                </div>
-                <p className="mt-3 text-small opacity-70">
-                  {pct! > 100 ? `Superato di ${eur(total - budget)}` : `Usato al ${Math.round(pct!)}%, restano ${eur(budget - total)}`}
-                </p>
-              </>
-            ) : (
-              <p className="mt-3 text-small opacity-70">
-                Imposta <code className="font-mono">COSTS_MONTHLY_BUDGET_EUR</code> su Vercel per vedere il confronto.
-              </p>
-            )}
+      <div className={`${saira.className} text-[#0b0b0b]`}>
+        <div className="bg-[#0b0b0b] text-[#f2f2f2]">
+          <div className="mx-auto max-w-[1240px] px-[max(5vw,16px)] py-4 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-lg font-bold tracking-[0.02em]">
+              KANSEI <b style={{ color: RED }}>STUDIO</b> · Costi strumenti
+            </p>
+            <p className="text-sm text-[#aaa]">Area riservata</p>
           </div>
         </div>
 
-        <div className="mt-16 grid grid-cols-1 lg:grid-cols-2 gap-12">
-          {/* Categorie */}
-          <section>
-            <h2 className="font-display text-2xl mb-6">Dove vanno i soldi</h2>
-            {byCat.length === 0 ? (
-              <p className="text-small opacity-60">Nessuno strumento attivo.</p>
-            ) : (
-              <ul className="space-y-3">
-                {byCat.map(([cat, v]) => (
-                  <li key={cat} className="grid grid-cols-[8rem_1fr_6rem] gap-3 items-center text-small">
-                    <span className="truncate">{cat}</span>
-                    <span className="h-3 bg-ks-fg/10">
-                      <span className="block h-full bg-ks-fg" style={{ width: `${(v / byCat[0][1]) * 100}%` }} />
-                    </span>
-                    <span className="text-right tabular-nums whitespace-nowrap">{eur(v)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+        <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] py-[clamp(24px,4vw,56px)]">
+          <h1 className="text-[clamp(32px,5vw,50px)] leading-[1.05] font-semibold mb-1.5 [text-wrap:balance]">
+            Questo mese spendi {eur(total)} in strumenti
+          </h1>
+          <p className="text-[#62605c] mb-6">
+            Abbonamenti, API e servizi, convertiti in euro (1 USD = {rate.toLocaleString("it-IT")} €).
+          </p>
 
-          {/* Rinnovi */}
-          <section>
-            <h2 className="font-display text-2xl mb-6">Prossimi rinnovi</h2>
-            {upcoming.length === 0 ? (
-              <p className="text-small opacity-60">Nessun rinnovo nei prossimi 45 giorni.</p>
-            ) : (
-              <ul className="divide-y divide-ks-hairline-active border-y border-ks-hairline-active">
-                {upcoming.map((r) => (
-                  <li key={r.id} className="grid grid-cols-[6rem_1fr_auto] gap-3 py-3 text-small">
-                    <span className={`font-medium ${r.daysToRenewal! <= 7 ? "" : "opacity-60"}`}>
-                      {r.daysToRenewal === 0 ? "oggi" : r.daysToRenewal === 1 ? "domani" : `tra ${r.daysToRenewal} gg`}
-                    </span>
-                    <span className="truncate">{r.name}</span>
-                    <span className="tabular-nums whitespace-nowrap">
-                      {eur(toEur(r.amount, r.currency, rate))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-
-        {/* Lettura automatica */}
-        <section className="mt-16">
-          <h2 className="font-display text-2xl mb-6">Spesa API letta in automatico</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {providers.map((p) => (
-              <div key={p.provider} className="border border-ks-hairline-active p-6 text-small">
-                <p className="font-medium">{p.label}</p>
-                {!p.configured ? (
-                  <p className="mt-2 opacity-70">
-                    Non collegata: aggiungi <code className="font-mono">{p.provider === "anthropic" ? "ANTHROPIC_ADMIN_KEY" : "OPENAI_ADMIN_KEY"}</code> nelle variabili d&apos;ambiente di Vercel.
-                  </p>
-                ) : p.error ? (
-                  <p className="mt-2 opacity-70">Lettura non riuscita ({p.error}). Controlla che la chiave sia una Admin key valida.</p>
-                ) : (
+          <div className="grid gap-7 grid-cols-1 min-[821px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-stretch">
+            <div className="grid gap-3.5 content-start">
+              <Kpi label="Totale mese corrente" value={eur(total)}>
+                <span style={{ color: delta > 0 ? RED : "#62605c" }}>
+                  {delta > 0 ? "+" : "−"}
+                  {eur(Math.abs(delta))}
+                </span>{" "}
+                rispetto al mese scorso
+              </Kpi>
+              <Kpi label="Proiezione annua" value={eur(total * 12)}>
+                {activeCount} strumenti attivi
+              </Kpi>
+              <div className="bg-white border border-[#dcd9d4] px-[18px] py-4">
+                <p className="text-sm text-[#62605c]">Budget mensile</p>
+                {budget ? (
                   <>
-                    <p className="mt-2 font-display text-2xl tabular-nums">{eur(p.monthToDateEur ?? 0)}</p>
-                    <p className="opacity-70">da inizio mese · mese scorso {eur(p.lastMonthEur ?? 0)}</p>
-                    {!p.linked && (
-                      <p className="mt-2 opacity-70">
-                        Per contarla nel totale, aggiungi una voce di tipo API e scegli “{p.label}” come lettura automatica.
-                      </p>
-                    )}
+                    <p className="text-[clamp(28px,4vw,40px)] font-semibold leading-[1.1] tabular-nums whitespace-nowrap">{eur(budget)}</p>
+                    <div className="h-2.5 bg-[#dcd9d4] mt-2.5">
+                      <i className="block h-full" style={{ width: `${Math.min(100, pct!)}%`, background: pct! > 100 ? RED : "#0b0b0b" }} />
+                    </div>
+                    <p className="text-sm text-[#62605c] mt-1">
+                      {pct! > 100 ? `Superato di ${eur(total - budget)}` : `Usato al ${Math.round(pct!)}%, restano ${eur(budget - total)}`}
+                    </p>
                   </>
+                ) : (
+                  <p className="text-sm text-[#62605c] mt-1">
+                    Imposta <code>COSTS_MONTHLY_BUDGET_EUR</code> su Vercel per vedere il confronto.
+                  </p>
                 )}
               </div>
-            ))}
+            </div>
+
+            <div className="bg-white border border-[#dcd9d4] px-[18px] py-4 flex flex-col">
+              <h2 className="text-[22px] font-semibold mb-3.5">Ultimi 12 mesi per categoria</h2>
+              <CostsChart months={chart} categories={categories} />
+            </div>
+          </div>
+
+          {providerNotes.length > 0 && (
+            <ul className="mt-4 text-sm text-[#62605c] space-y-1">
+              {providerNotes.map(({ p, s }) => (
+                <li key={p}>
+                  {PROVIDER_LABEL[p]}:{" "}
+                  {!s.configured
+                    ? `non collegata (manca ${p === "anthropic" ? "ANTHROPIC_ADMIN_KEY" : "OPENAI_ADMIN_KEY"} su Vercel).`
+                    : `lettura non riuscita (${s.error}). Riprovo da sola al prossimo caricamento.`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] pb-[clamp(24px,4vw,56px)] grid gap-7 grid-cols-1 min-[821px]:grid-cols-2">
+          <div>
+            <h2 className="text-[22px] font-semibold mb-3.5">Dove vanno i soldi</h2>
+            {byCat.length === 0 ? (
+              <p className="text-sm text-[#62605c]">Nessuna spesa questo mese.</p>
+            ) : (
+              <div className="grid gap-2.5">
+                {byCat.map(([cat, v]) => (
+                  <div key={cat} className="grid grid-cols-[6.5em_minmax(0,1fr)_5em] sm:grid-cols-[8em_minmax(0,1fr)_6em] gap-2.5 items-center text-[15px]">
+                    <span className="truncate">{cat}</span>
+                    <span className="h-3.5 bg-[#dcd9d4]">
+                      <i className="block h-full" style={{ width: `${(v / byCat[0][1]) * 100}%`, background: catColor(categories.indexOf(cat)) }} />
+                    </span>
+                    <span className="text-right tabular-nums whitespace-nowrap">{eur(v)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div>
+            <h2 className="text-[22px] font-semibold mb-3.5">Prossimi rinnovi</h2>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-[#62605c]">Nessun rinnovo nei prossimi 45 giorni.</p>
+            ) : (
+              <ul>
+                {upcoming.map((r) => (
+                  <li key={r.id} className="grid grid-cols-[5.5em_minmax(0,1fr)_auto] gap-3 py-2.5 border-b border-[#dcd9d4]">
+                    <span className="font-semibold" style={r.days <= 7 ? { color: RED } : undefined}>
+                      {r.days === 0 ? "oggi" : r.days === 1 ? "domani" : `tra ${r.days} gg`}
+                    </span>
+                    <span className="truncate">{r.name}</span>
+                    <span className="tabular-nums whitespace-nowrap">{eur(toEur(r.amount, r.currency, rate))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
 
-        <section className="mt-16">
-          <h2 className="font-display text-2xl mb-6">Tutti gli strumenti</h2>
+        <section className="mx-auto max-w-[1240px] px-[max(5vw,16px)] pb-[clamp(24px,4vw,56px)]">
+          <h2 className="text-[22px] font-semibold mb-3.5">Tutti gli strumenti</h2>
           <CostsManager rows={rows} />
         </section>
-      </Container>
+      </div>
     </main>
   )
 }
 
-function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
+function Kpi({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
   return (
-    <div className="border border-ks-hairline-active p-6">
-      <p className="text-eyebrow font-mono uppercase tracking-widest opacity-60">{label}</p>
-      <p className="mt-3 font-display text-3xl tabular-nums">{value}</p>
-      <p className="mt-3 text-small opacity-70">{note}</p>
+    <div className="bg-white border border-[#dcd9d4] px-[18px] py-4">
+      <p className="text-sm text-[#62605c]">{label}</p>
+      <p className="text-[clamp(28px,4vw,40px)] font-semibold leading-[1.1] tabular-nums whitespace-nowrap">{value}</p>
+      <p className="text-sm whitespace-nowrap">{children}</p>
     </div>
   )
 }
