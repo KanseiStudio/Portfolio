@@ -405,3 +405,14 @@ model ToolCost {
   @@index([active, category])
   @@map("tool_costs")
 }
+
+// Credito prepagato residuo inserito a mano per i fornitori a consumo senza API del saldo
+// (Anthropic, OpenAI). La dashboard sottrae la spesa letta in automatico dopo `asOf`.
+model ProviderCredit {
+  provider  String   @id @db.VarChar(20) // anthropic | openai | fal
+  amountUsd Decimal  @map("amount_usd") @db.Decimal(10, 2)
+  asOf      DateTime @map("as_of") @db.Date
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("provider_credits")
+}

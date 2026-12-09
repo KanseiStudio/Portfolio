@@ -56,10 +56,19 @@ export interface ProviderSpend {
   monthToDateUsd?: number
   /** Spesa in USD del mese precedente intero. */
   lastMonthUsd?: number
+  /** Spesa in USD per giorno, chiave "AAAA-MM-GG" (UTC). Solo per i fornitori letti a giorni. */
+  daysUsd?: Record<string, number>
   error?: string
 }
 
+/** Spesa letta da un fornitore: per mese e, quando disponibile, per giorno. */
+interface SpendData {
+  months: Record<string, number>
+  days?: Record<string, number>
+}
+
 export const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+export const dayKey = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Le chiavi "AAAA-MM" degli ultimi 12 mesi, dal più vecchio al corrente. */
 export function last12Months(now = new Date()): string[] {
@@ -102,8 +111,9 @@ async function getJson<T>(url: URL, headers: Record<string, string>): Promise<T>
 }
 
 /** Anthropic Admin API — GET /v1/organizations/cost_report. `amount` è in centesimi (stringa decimale). */
-async function anthropicMonths(key: string): Promise<Record<string, number>> {
+async function anthropicMonths(key: string): Promise<SpendData> {
   const months: Record<string, number> = {}
+  const days: Record<string, number> = {}
   let page: string | null = null
   for (let i = 0; i < 14; i++) {
     const url = new URL("https://api.anthropic.com/v1/organizations/cost_report")
@@ -117,18 +127,21 @@ async function anthropicMonths(key: string): Promise<Record<string, number>> {
       next_page: string | null
     }>(url, { "x-api-key": key, "anthropic-version": "2023-06-01" })
     for (const b of body.data) {
-      const k = monthKey(new Date(b.starting_at))
-      months[k] = (months[k] ?? 0) + b.results.reduce((s, r) => s + (Number(r.amount) || 0), 0) / 100
+      const d = new Date(b.starting_at)
+      const usd = b.results.reduce((s, r) => s + (Number(r.amount) || 0), 0) / 100
+      months[monthKey(d)] = (months[monthKey(d)] ?? 0) + usd
+      days[dayKey(d)] = (days[dayKey(d)] ?? 0) + usd
     }
     if (!body.has_more || !body.next_page) break
     page = body.next_page
   }
-  return months
+  return { months, days }
 }
 
 /** OpenAI Admin API — GET /v1/organization/costs. `amount.value` è in dollari. */
-async function openaiMonths(key: string): Promise<Record<string, number>> {
+async function openaiMonths(key: string): Promise<SpendData> {
   const months: Record<string, number> = {}
+  const days: Record<string, number> = {}
   let page: string | null = null
   for (let i = 0; i < 4; i++) {
     const url = new URL("https://api.openai.com/v1/organization/costs")
@@ -142,20 +155,22 @@ async function openaiMonths(key: string): Promise<Record<string, number>> {
       next_page: string | null
     }>(url, { Authorization: `Bearer ${key}` })
     for (const b of body.data) {
-      const k = monthKey(new Date(b.start_time * 1000))
-      months[k] = (months[k] ?? 0) + b.results.reduce((s, r) => s + (Number(r.amount?.value) || 0), 0)
+      const d = new Date(b.start_time * 1000)
+      const usd = b.results.reduce((s, r) => s + (Number(r.amount?.value) || 0), 0)
+      months[monthKey(d)] = (months[monthKey(d)] ?? 0) + usd
+      days[dayKey(d)] = (days[dayKey(d)] ?? 0) + usd
     }
     if (!body.has_more || !body.next_page) break
     page = body.next_page
   }
-  return months
+  return { months, days }
 }
 
 /**
  * fal Platform API — GET /v1/models/usage, bucket mensili. Serve una chiave con preset BILLING
  * (o FULL / permesso billing:usage:read). `cost_total` è già al netto degli sconti, in `currency` (USD).
  */
-async function falMonths(key: string): Promise<Record<string, number>> {
+async function falMonths(key: string): Promise<SpendData> {
   const months: Record<string, number> = {}
   let cursor: string | null = null
   for (let i = 0; i < 20; i++) {
@@ -187,7 +202,16 @@ async function falMonths(key: string): Promise<Record<string, number>> {
     if (!body.has_more || !body.next_cursor) break
     cursor = body.next_cursor
   }
-  return months
+  return { months }
+}
+
+/** fal Platform API — GET /v1/account/billing?expand=credits: credito prepagato residuo (permesso Billing → Balance). */
+async function falBalance(key: string): Promise<{ amount: number; currency: string }> {
+  const url = new URL("https://api.fal.ai/v1/account/billing")
+  url.searchParams.set("expand", "credits")
+  const body = await getJson<{ credits?: { current_balance: number; currency: string } }>(url, { Authorization: `Key ${key}` })
+  if (!body.credits) throw new ProviderError("saldo non restituito")
+  return { amount: Number(body.credits.current_balance) || 0, currency: body.credits.currency || "USD" }
 }
 
 // Cache di 1 ora per fornitore: i report si aggiornano comunque con ritardo, ed evita i 429
@@ -195,15 +219,15 @@ async function falMonths(key: string): Promise<Record<string, number>> {
 const REVALIDATE = 60 * 60
 const cachedAnthropic = unstable_cache(
   async () => anthropicMonths(process.env.ANTHROPIC_ADMIN_KEY!),
-  ["costs-anthropic-months-v2"],
+  ["costs-anthropic-months-v3"],
   { revalidate: REVALIDATE }
 )
 const cachedOpenai = unstable_cache(
   async () => openaiMonths(process.env.OPENAI_ADMIN_KEY!),
-  ["costs-openai-months-v2"],
+  ["costs-openai-months-v3"],
   { revalidate: REVALIDATE }
 )
-const cachedFal = unstable_cache(async () => falMonths(process.env.FAL_ADMIN_KEY!), ["costs-fal-months-v1"], {
+const cachedFal = unstable_cache(async () => falMonths(process.env.FAL_ADMIN_KEY!), ["costs-fal-months-v2"], {
   revalidate: REVALIDATE,
 })
 
@@ -211,11 +235,18 @@ export async function getProviderSpend(): Promise<Record<Provider, ProviderSpend
   const now = new Date()
   const thisKey = monthKey(now)
   const lastKey = monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)))
-  const run = async (p: Provider, key: string | undefined, fn: () => Promise<Record<string, number>>): Promise<ProviderSpend> => {
+  const run = async (p: Provider, key: string | undefined, fn: () => Promise<SpendData>): Promise<ProviderSpend> => {
     if (!key) return { provider: p, configured: false }
     try {
-      const monthsUsd = await fn()
-      return { provider: p, configured: true, monthsUsd, monthToDateUsd: monthsUsd[thisKey] ?? 0, lastMonthUsd: monthsUsd[lastKey] ?? 0 }
+      const { months: monthsUsd, days: daysUsd } = await fn()
+      return {
+        provider: p,
+        configured: true,
+        monthsUsd,
+        daysUsd,
+        monthToDateUsd: monthsUsd[thisKey] ?? 0,
+        lastMonthUsd: monthsUsd[lastKey] ?? 0,
+      }
     } catch (err) {
       const msg = err instanceof ProviderError ? err.message : "Connessione non riuscita"
       console.error(`[costs] ${p} spend error:`, err instanceof Error ? err.message : err)
@@ -228,4 +259,93 @@ export async function getProviderSpend(): Promise<Record<Provider, ProviderSpend
     run("fal", process.env.FAL_ADMIN_KEY, cachedFal),
   ])
   return { anthropic, openai, fal }
+}
+
+// ---------- Credito residuo ----------
+// Solo fal espone il saldo prepagato via API. Per Anthropic e OpenAI non esiste un endpoint:
+// si inserisce a mano il credito visto in Console a una data, e la dashboard sottrae la spesa
+// letta in automatico dai giorni successivi.
+
+export interface ProviderBalance {
+  provider: Provider
+  /** "api" = letto dal fornitore; "stima" = credito inserito a mano meno la spesa successiva; "nessuno" = da inserire. */
+  source: "api" | "stima" | "nessuno"
+  balanceUsd?: number
+  /** Solo per le stime: credito inserito e data. */
+  manualUsd?: number
+  asOf?: string
+  /** Spesa sottratta dalla data inserita (USD). */
+  spentSinceUsd?: number
+  /** Spesa media giornaliera degli ultimi 30 giorni (USD), per stimare quanto dura il credito. */
+  dailyUsd?: number
+  error?: string
+}
+
+const cachedFalBalance = unstable_cache(async () => falBalance(process.env.FAL_ADMIN_KEY!), ["costs-fal-balance-v1"], {
+  revalidate: 10 * 60,
+})
+
+/** Spesa media giornaliera degli ultimi 30 giorni completi (o del mese in corso se mancano i giorni). */
+function dailyAverage(s: ProviderSpend, now = new Date()): number | undefined {
+  if (s.daysUsd) {
+    let sum = 0
+    for (let i = 1; i <= 30; i++) sum += s.daysUsd[dayKey(new Date(now.getTime() - i * 864e5))] ?? 0
+    return sum / 30
+  }
+  if (s.monthToDateUsd !== undefined) return s.monthToDateUsd / Math.max(1, now.getUTCDate())
+  return undefined
+}
+
+export async function getProviderBalances(
+  spend: Record<Provider, ProviderSpend>,
+  manual: { provider: string; amountUsd: number; asOf: Date }[]
+): Promise<ProviderBalance[]> {
+  const now = new Date()
+  return Promise.all(
+    PROVIDERS.map(async (p): Promise<ProviderBalance> => {
+      const s = spend[p]
+      const dailyUsd = s.error ? undefined : dailyAverage(s, now)
+      let apiError: string | undefined
+      if (p === "fal" && process.env.FAL_ADMIN_KEY) {
+        try {
+          const b = await cachedFalBalance()
+          return { provider: p, source: "api", balanceUsd: b.currency === "USD" ? b.amount : b.amount / usdEurRate(), dailyUsd }
+        } catch (err) {
+          apiError = err instanceof ProviderError ? err.message : "Connessione non riuscita"
+          console.error("[costs] fal balance error:", err instanceof Error ? err.message : err)
+        }
+      }
+      const m = manual.find((x) => x.provider === p)
+      if (!m) return { provider: p, source: "nessuno", dailyUsd, error: apiError }
+      const asOf = dayKey(m.asOf)
+      // Spesa dal giorno dopo la data inserita: il credito letto in Console quel giorno include già i consumi fino a quel momento.
+      let spentSinceUsd: number | undefined
+      if (s.daysUsd) {
+        spentSinceUsd = Object.entries(s.daysUsd).reduce((sum, [d, v]) => (d > asOf ? sum + v : sum), 0)
+      } else if (s.monthsUsd) {
+        // Solo dati mensili: si contano i mesi interi successivi e il mese della data in proporzione ai giorni restanti.
+        const asOfMonth = asOf.slice(0, 7)
+        const dim = new Date(Date.UTC(m.asOf.getUTCFullYear(), m.asOf.getUTCMonth() + 1, 0)).getUTCDate()
+        spentSinceUsd = Object.entries(s.monthsUsd).reduce((sum, [k, v]) => {
+          if (k > asOfMonth) return sum + v
+          if (k === asOfMonth) {
+            const elapsed = k === monthKey(now) ? now.getUTCDate() : dim
+            const after = Math.max(0, elapsed - m.asOf.getUTCDate())
+            return sum + (elapsed > 0 ? (v * after) / elapsed : 0)
+          }
+          return sum
+        }, 0)
+      }
+      return {
+        provider: p,
+        source: "stima",
+        manualUsd: m.amountUsd,
+        asOf,
+        spentSinceUsd,
+        balanceUsd: spentSinceUsd === undefined ? undefined : m.amountUsd - spentSinceUsd,
+        dailyUsd,
+        error: apiError ?? (s.error ? `spesa non letta (${s.error})` : !s.configured ? `manca ${PROVIDER_ENV[p]}` : undefined),
+      }
+    })
+  )
 }
