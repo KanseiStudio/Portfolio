@@ -61,7 +61,11 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
     prisma.toolCost.findMany({ orderBy: [{ active: "desc" }, { category: "asc" }, { name: "asc" }] }),
     getProviderSpend(),
     getFicExpenses(),
-    prisma.providerCredit.findMany(),
+    // Sulle Preview la migration non gira: senza la tabella la pagina resta usabile, solo senza crediti manuali.
+    prisma.providerCredit.findMany().catch((err) => {
+      console.error("[costs] provider_credits non leggibile:", err instanceof Error ? err.message : err)
+      return []
+    }),
   ])
   const balances = await getProviderBalances(
     spend,
@@ -140,7 +144,37 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
   })
 
   // Le API collegate con la chiave contano sempre, anche senza una voce in tabella.
+  // Se la lettura non riesce, la riga resta in tabella con l'errore invece di sparire.
   for (const p of PROVIDERS) {
+    const sp = spend[p]
+    if (sp.configured && sp.error && !tools.some((t) => t.provider === p && t.active)) {
+      rows.push({
+        id: `auto-${p}`,
+        name: PROVIDER_LABEL[p],
+        category: "AI",
+        kind: "api",
+        amount: 0,
+        currency: "USD",
+        period: "mese",
+        renewsOn: "",
+        startedOn: "",
+        nextRenewal: null,
+        provider: p,
+        ficSupplier: "",
+        ficMatched: null,
+        url: "",
+        notes: `Lettura non riuscita (${sp.error}). Riprovo da sola al prossimo caricamento.`,
+        active: true,
+        vatRate: null,
+        monthlyEur: 0,
+        monthlyGrossEur: 0,
+        renewalEur: 0,
+        isLive: false,
+        monthToDateEur: null,
+        readOnly: true,
+      })
+      continue
+    }
     const s = live(p)
     if (!s || tools.some((t) => t.provider === p && t.active)) continue
     const values = providerSeries(p)
