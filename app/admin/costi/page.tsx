@@ -6,6 +6,9 @@ import { CostsManager, type CostRow, type FicSuggestion } from "@/app/admin/_com
 import { CostsChart, type ChartMonth } from "@/app/admin/_components/CostsChart"
 import {
   getProviderSpend,
+  PROVIDERS,
+  PROVIDER_ENV,
+  PROVIDER_LABEL,
   last12Months,
   monthKey,
   monthlyBudgetEur,
@@ -27,7 +30,6 @@ export const dynamic = "force-dynamic"
 // Stessa lettera del prototipo approvato: Saira, nero, rosso Kansei come unico accento.
 const saira = Saira({ subsets: ["latin"], weight: ["300", "400", "600", "700"], display: "swap" })
 
-const PROVIDER_LABEL: Record<Provider, string> = { anthropic: "Anthropic API", openai: "OpenAI API" }
 
 const eur = (n: number) =>
   n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: n >= 1000 ? 0 : 2 })
@@ -131,7 +133,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
   })
 
   // Le API collegate con la chiave contano sempre, anche senza una voce in tabella.
-  for (const p of ["anthropic", "openai"] as const) {
+  for (const p of PROVIDERS) {
     const s = live(p)
     if (!s || tools.some((t) => t.provider === p && t.active)) continue
     const values = providerSeries(p)
@@ -213,7 +215,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
       }
     })
 
-  const providerNotes = (["anthropic", "openai"] as const)
+  const providerNotes = PROVIDERS
     .map((p) => ({ p, s: spend[p] }))
     .filter(({ s }) => !s.configured || s.error)
 
@@ -314,7 +316,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
                 <li key={p}>
                   {PROVIDER_LABEL[p]}:{" "}
                   {!s.configured
-                    ? `non collegata (manca ${p === "anthropic" ? "ANTHROPIC_ADMIN_KEY" : "OPENAI_ADMIN_KEY"} su Vercel).`
+                    ? `non collegata (manca ${PROVIDER_ENV[p]} su Vercel).`
                     : `lettura non riuscita (${s.error}). Riprovo da sola al prossimo caricamento.`}
                 </li>
               ))}

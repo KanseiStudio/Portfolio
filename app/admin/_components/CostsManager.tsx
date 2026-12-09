@@ -447,6 +447,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                   <option value="">nessuna</option>
                   <option value="anthropic">Anthropic API</option>
                   <option value="openai">OpenAI API</option>
+                  <option value="fal">fal API</option>
                 </select>
               </label>
             </div>

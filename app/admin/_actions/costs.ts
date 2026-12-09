@@ -23,7 +23,7 @@ const toolCostSchema = z.object({
   period: z.enum(["mese", "anno"]),
   renewsOn: z.preprocess(emptyToNull, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").nullable()),
   startedOn: z.preprocess(emptyToNull, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").nullable()),
-  provider: z.preprocess(emptyToNull, z.enum(["anthropic", "openai"]).nullable()),
+  provider: z.preprocess(emptyToNull, z.enum(["anthropic", "openai", "fal"]).nullable()),
   ficSupplier: z.preprocess(emptyToNull, z.string().trim().max(200).nullable()),
   url: z.preprocess(emptyToNull, z.string().url("URL non valido — usa https://").max(500).nullable()),
   notes: z.preprocess(emptyToNull, z.string().max(2000).nullable()),
