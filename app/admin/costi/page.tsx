@@ -61,7 +61,11 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
     prisma.toolCost.findMany({ orderBy: [{ active: "desc" }, { category: "asc" }, { name: "asc" }] }),
     getProviderSpend(),
     getFicExpenses(),
-    prisma.providerCredit.findMany(),
+    // Sulle Preview la migration non gira: senza la tabella la pagina resta usabile, solo senza crediti manuali.
+    prisma.providerCredit.findMany().catch((err) => {
+      console.error("[costs] provider_credits non leggibile:", err instanceof Error ? err.message : err)
+      return []
+    }),
   ])
   const balances = await getProviderBalances(
     spend,
