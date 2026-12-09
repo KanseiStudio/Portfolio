@@ -296,7 +296,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                 <span>Senza IVA {eur(r.monthlyEur)}</span>
                 {r.vatRate !== null && <span>· IVA {r.vatRate.toLocaleString("it-IT")}%</span>}
                 {r.vatRate === null && !r.readOnly && <span>· IVA da inserire</span>}
-                {r.isLive && r.monthToDateEur !== null && <span>· {eur(r.monthToDateEur)} finora</span>}
+                {r.isLive && r.monthToDateEur !== null && <span>· {eur(r.monthToDateEur)} spesi questo mese (al mese = stima)</span>}
                 {r.nextRenewal && <span>· rinnovo {fmtDate(r.nextRenewal)}</span>}
               </p>
               {!r.readOnly && (
@@ -390,7 +390,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                   </td>
                   <td data-l="Costo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">
                     {r.isLive && r.monthToDateEur !== null
-                      ? `${eur(r.monthToDateEur)} finora`
+                      ? `${eur(r.monthToDateEur)} questo mese`
                       : r.readOnly
                         ? "—"
                         : `${r.amount.toFixed(2)} ${r.currency}/${r.period}`}
@@ -421,7 +421,7 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
         </table>
       </div>
       <p className="mt-2 text-sm text-[#62605c]">
-        Le API collegate con la chiave admin compaiono da sole. Per un abbonamento, la data di inizio serve a disegnare i mesi passati nel grafico.
+        Le API collegate con la chiave admin compaiono da sole, separate dagli abbonamenti dello stesso fornitore (es. ChatGPT Plus); per il mese in corso il valore al mese è la stima a fine mese. Per un abbonamento, la data di inizio serve a disegnare i mesi passati nel grafico.
       </p>
 
       {ficUnlinked.length > 0 && (
@@ -544,6 +544,9 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                   <option value="openai">OpenAI API</option>
                   <option value="fal">fal API</option>
                 </select>
+                {Boolean(d.provider) && d.kind !== "api" && (
+                  <span className="text-xs">Vale solo per le voci di tipo api: un abbonamento resta al suo prezzo.</span>
+                )}
               </label>
             </div>
             <label className={lbl}>
