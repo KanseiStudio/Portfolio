@@ -83,11 +83,55 @@ const lnk = "min-h-9 px-2.5 py-1 text-sm border border-[#dcd9d4] bg-white cursor
 
 const FIC_PREVIEW = 12
 
+type SortKey = "name" | "category" | "kind" | "cost" | "net" | "vat" | "gross" | "renewal"
+const COLUMNS: { key: SortKey | null; label: string; right?: boolean }[] = [
+  { key: "name", label: "Strumento" },
+  { key: "category", label: "Categoria" },
+  { key: "kind", label: "Tipo" },
+  { key: "cost", label: "Costo", right: true },
+  { key: "net", label: "Senza IVA / mese", right: true },
+  { key: "vat", label: "IVA", right: true },
+  { key: "gross", label: "Con IVA / mese", right: true },
+  { key: "renewal", label: "Rinnovo" },
+  { key: null, label: "" },
+]
+
+/** Valore di ordinamento per colonna: testo per i nomi, numero per gli importi; i vuoti vanno sempre in fondo. */
+function sortValue(r: CostRow, k: SortKey): string | number | null {
+  switch (k) {
+    case "name":
+      return r.name.toLowerCase()
+    case "category":
+      return r.category.toLowerCase()
+    case "kind":
+      return (KIND_LABEL[r.kind] ?? r.kind).toLowerCase()
+    case "cost":
+      return r.isLive && r.monthToDateEur !== null ? r.monthToDateEur : r.renewalEur
+    case "net":
+      return r.monthlyEur
+    case "vat":
+      return r.vatRate
+    case "gross":
+      return r.monthlyGrossEur
+    case "renewal":
+      return r.nextRenewal || null
+  }
+}
+
+function compareRows(a: CostRow, b: CostRow, k: SortKey, dir: 1 | -1): number {
+  const va = sortValue(a, k)
+  const vb = sortValue(b, k)
+  if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1
+  if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir
+  return String(va).localeCompare(String(vb), "it") * dir
+}
+
 export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficUnlinked?: FicSuggestion[] }) {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("")
   const [ficSearch, setFicSearch] = useState("")
   const [ficAll, setFicAll] = useState(false)
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null)
   const [editing, setEditing] = useState<{ id: string | null; data: ToolCostInput } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -97,7 +141,19 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
   const q = search.toLowerCase()
   const filtered = rows
     .filter((r) => (!category || r.category === category) && (!q || r.name.toLowerCase().includes(q)))
-    .sort((a, b) => Number(b.active) - Number(a.active) || b.monthlyEur - a.monthlyEur)
+    // Gli strumenti disattivati restano sempre in fondo; senza una colonna scelta, dal più costoso.
+    .sort(
+      (a, b) =>
+        Number(b.active) - Number(a.active) ||
+        (sort ? compareRows(a, b, sort.key, sort.dir) : b.monthlyEur - a.monthlyEur) ||
+        a.name.localeCompare(b.name, "it")
+    )
+
+  /** Primo clic: crescente per i testi, decrescente per importi e date; secondo clic inverte; terzo torna all'ordine predefinito. */
+  function toggleSort(key: SortKey) {
+    const first: 1 | -1 = key === "name" || key === "category" || key === "kind" || key === "renewal" ? 1 : -1
+    setSort((s) => (!s || s.key !== key ? { key, dir: first } : s.dir === first ? { key, dir: (-first) as 1 | -1 } : null))
+  }
 
   const fq = ficSearch.trim().toLowerCase()
   const ficMatches = fq ? ficUnlinked.filter((f) => f.name.toLowerCase().includes(fq)) : ficUnlinked
@@ -177,6 +233,22 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
             <option key={c}>{c}</option>
           ))}
         </select>
+        <select
+          aria-label="Ordina per"
+          value={sort ? `${sort.key}:${sort.dir}` : ""}
+          onChange={(e) => {
+            const [k, d] = e.target.value.split(":")
+            setSort(k ? { key: k as SortKey, dir: Number(d) as 1 | -1 } : null)
+          }}
+          className={`${ctl} sm:hidden`}
+        >
+          <option value="">Ordina: più costosi</option>
+          <option value="gross:1">Meno costosi</option>
+          <option value="name:1">Nome A–Z</option>
+          <option value="name:-1">Nome Z–A</option>
+          <option value="category:1">Categoria</option>
+          <option value="renewal:1">Rinnovo più vicino</option>
+        </select>
         <button type="button" onClick={() => openEdit()} className={btnPri} style={{ background: COST_RED, borderColor: COST_RED }}>
           Aggiungi
         </button>
@@ -249,11 +321,32 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
         <table className="w-full border-collapse bg-white border border-[#dcd9d4] max-sm:text-[13px]">
           <thead className="max-sm:hidden">
             <tr>
-              {["Strumento", "Categoria", "Tipo", "Costo", "Senza IVA / mese", "IVA", "Con IVA / mese", "Rinnovo", ""].map((h, i) => (
-                <th key={i} className={`px-3 py-2.5 border-b border-[#dcd9d4] text-sm font-semibold text-[#62605c] whitespace-nowrap ${i >= 3 && i <= 6 ? "text-right" : "text-left"}`}>
-                  {h}
-                </th>
-              ))}
+              {COLUMNS.map((c, i) => {
+                const active = c.key !== null && sort?.key === c.key
+                return (
+                  <th
+                    key={i}
+                    aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}
+                    className={`border-b border-[#dcd9d4] text-sm font-semibold whitespace-nowrap ${c.right ? "text-right" : "text-left"} ${c.key ? "p-0" : "px-3 py-2.5"}`}
+                  >
+                    {c.key ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(c.key!)}
+                        className={`w-full min-h-10 px-3 py-2.5 inline-flex items-center gap-1 cursor-pointer hover:text-[#0b0b0b] ${c.right ? "justify-end" : ""} ${active ? "text-[#0b0b0b]" : "text-[#62605c]"}`}
+                        title="Ordina"
+                      >
+                        {c.label}
+                        <span aria-hidden className="text-[11px] leading-none" style={active ? { color: COST_RED } : { opacity: 0.4 }}>
+                          {active ? (sort!.dir === 1 ? "▲" : "▼") : "▲▼"}
+                        </span>
+                      </button>
+                    ) : (
+                      c.label
+                    )}
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           <tbody>
@@ -298,7 +391,9 @@ export function CostsManager({ rows, ficUnlinked = [] }: { rows: CostRow[]; ficU
                   <td data-l="Costo" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">
                     {r.isLive && r.monthToDateEur !== null
                       ? `${eur(r.monthToDateEur)} finora`
-                      : `${r.amount.toFixed(2)} ${r.currency}/${r.period}`}
+                      : r.readOnly
+                        ? "—"
+                        : `${r.amount.toFixed(2)} ${r.currency}/${r.period}`}
                   </td>
                   <td data-l="Senza IVA" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap">{eur(r.monthlyEur)}</td>
                   <td data-l="IVA" className="max-sm:flow-root max-sm:empty:hidden max-sm:border-0 max-sm:py-0.5 max-sm:text-left max-sm:pl-[8em] max-sm:before:content-[attr(data-l)] max-sm:before:float-left max-sm:before:w-[7.5em] max-sm:before:-ml-[8em] max-sm:before:text-[#62605c] px-3 py-2.5 border-b border-[#dcd9d4] text-[15px] text-right tabular-nums whitespace-nowrap text-[#62605c]">{r.vatRate === null ? (r.readOnly ? "" : "—") : `${r.vatRate.toLocaleString("it-IT")}%`}</td>
