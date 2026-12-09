@@ -380,8 +380,8 @@ model WorkArtifact {
 
 // ---------- Costi strumenti (area admin /admin/costi) ----------
 // Abbonamenti, API e servizi dello studio. Solo admin: mai esposti nel sito pubblico.
-// `provider` = "anthropic" | "openai" → la spesa del mese viene letta in automatico
-// dalle Admin API (env ANTHROPIC_ADMIN_KEY / OPENAI_ADMIN_KEY); `amount` resta la stima manuale.
+// `provider` = "anthropic" | "openai" | "fal" → la spesa del mese viene letta in automatico
+// dalle API dei fornitori (env ANTHROPIC_ADMIN_KEY / OPENAI_ADMIN_KEY / FAL_ADMIN_KEY); `amount` resta la stima manuale.
 
 model ToolCost {
   id        String    @id @default(cuid())

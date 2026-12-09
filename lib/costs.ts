@@ -10,9 +10,18 @@ import { unstable_cache } from "next/cache"
 export const KINDS = ["abbonamento", "api", "una_tantum"] as const
 export const CURRENCIES = ["EUR", "USD"] as const
 export const PERIODS = ["mese", "anno"] as const
-export const PROVIDERS = ["anthropic", "openai"] as const
+export const PROVIDERS = ["anthropic", "openai", "fal"] as const
 
 export type Provider = (typeof PROVIDERS)[number]
+
+export const PROVIDER_LABEL: Record<Provider, string> = { anthropic: "Anthropic API", openai: "OpenAI API", fal: "fal API" }
+
+/** Variabile d'ambiente (Vercel) con la chiave di lettura della spesa per ogni fornitore. */
+export const PROVIDER_ENV: Record<Provider, string> = {
+  anthropic: "ANTHROPIC_ADMIN_KEY",
+  openai: "OPENAI_ADMIN_KEY",
+  fal: "FAL_ADMIN_KEY",
+}
 
 export function usdEurRate(): number {
   const r = Number(process.env.COSTS_USD_EUR_RATE)
@@ -142,6 +151,45 @@ async function openaiMonths(key: string): Promise<Record<string, number>> {
   return months
 }
 
+/**
+ * fal Platform API — GET /v1/models/usage, bucket mensili. Serve una chiave con preset BILLING
+ * (o FULL / permesso billing:usage:read). `cost_total` è già al netto degli sconti, in `currency` (USD).
+ */
+async function falMonths(key: string): Promise<Record<string, number>> {
+  const months: Record<string, number> = {}
+  let cursor: string | null = null
+  for (let i = 0; i < 20; i++) {
+    const url = new URL("https://api.fal.ai/v1/models/usage")
+    url.searchParams.set("start", windowStart().toISOString().slice(0, 10))
+    url.searchParams.set("timeframe", "month")
+    url.searchParams.set("timezone", "UTC")
+    url.searchParams.set("expand", "time_series")
+    url.searchParams.set("limit", "100")
+    if (cursor) url.searchParams.set("cursor", cursor)
+    const body = await getJson<{
+      time_series?: {
+        bucket: string
+        results: { cost_total?: number; cost?: number; quantity?: number; unit_price?: number; currency?: string }[]
+      }[]
+      has_more?: boolean
+      next_cursor?: string | null
+    }>(url, { Authorization: `Key ${key}` })
+    for (const b of body.time_series ?? []) {
+      // "AAAA-MM-..." già in UTC: si prende il mese dalla stringa per non spostarlo col fuso.
+      const k = /^\d{4}-\d{2}/.test(b.bucket) ? b.bucket.slice(0, 7) : monthKey(new Date(b.bucket))
+      const usd = b.results.reduce((sum, r) => {
+        const v = r.cost_total ?? r.cost ?? (r.quantity ?? 0) * (r.unit_price ?? 0)
+        const n = Number(v) || 0
+        return sum + (r.currency && r.currency !== "USD" ? n / usdEurRate() : n)
+      }, 0)
+      months[k] = (months[k] ?? 0) + usd
+    }
+    if (!body.has_more || !body.next_cursor) break
+    cursor = body.next_cursor
+  }
+  return months
+}
+
 // Cache di 1 ora per fornitore: i report si aggiornano comunque con ritardo, ed evita i 429
 // ricaricando la pagina. Un errore non viene messo in cache (unstable_cache non salva le eccezioni).
 const REVALIDATE = 60 * 60
@@ -155,6 +203,9 @@ const cachedOpenai = unstable_cache(
   ["costs-openai-months-v2"],
   { revalidate: REVALIDATE }
 )
+const cachedFal = unstable_cache(async () => falMonths(process.env.FAL_ADMIN_KEY!), ["costs-fal-months-v1"], {
+  revalidate: REVALIDATE,
+})
 
 export async function getProviderSpend(): Promise<Record<Provider, ProviderSpend>> {
   const now = new Date()
@@ -171,9 +222,10 @@ export async function getProviderSpend(): Promise<Record<Provider, ProviderSpend
       return { provider: p, configured: true, error: msg }
     }
   }
-  const [anthropic, openai] = await Promise.all([
+  const [anthropic, openai, fal] = await Promise.all([
     run("anthropic", process.env.ANTHROPIC_ADMIN_KEY, cachedAnthropic),
     run("openai", process.env.OPENAI_ADMIN_KEY, cachedOpenai),
+    run("fal", process.env.FAL_ADMIN_KEY, cachedFal),
   ])
-  return { anthropic, openai }
+  return { anthropic, openai, fal }
 }
