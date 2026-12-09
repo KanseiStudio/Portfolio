@@ -4,8 +4,10 @@ import { prisma } from "@/lib/prisma"
 import { AdminHeader } from "@/app/admin/_components/AdminHeader"
 import { CostsManager, type CostRow, type FicSuggestion } from "@/app/admin/_components/CostsManager"
 import { CostsChart, type ChartMonth } from "@/app/admin/_components/CostsChart"
+import { CreditCards, type CreditCard } from "@/app/admin/_components/CreditCards"
 import {
   getProviderSpend,
+  getProviderBalances,
   PROVIDERS,
   PROVIDER_ENV,
   PROVIDER_LABEL,
@@ -55,11 +57,16 @@ function guessVat(net: number, vat: number): number | null {
 
 export default async function AdminCostsPage({ searchParams }: { searchParams: Promise<{ iva?: string }> }) {
   const withVat = (await searchParams).iva === "con"
-  const [tools, spend, fic] = await Promise.all([
+  const [tools, spend, fic, credits] = await Promise.all([
     prisma.toolCost.findMany({ orderBy: [{ active: "desc" }, { category: "asc" }, { name: "asc" }] }),
     getProviderSpend(),
     getFicExpenses(),
+    prisma.providerCredit.findMany(),
   ])
+  const balances = await getProviderBalances(
+    spend,
+    credits.map((c) => ({ provider: c.provider, amountUsd: Number(c.amountUsd), asOf: c.asOf }))
+  )
   const ficSuppliers = fic.suppliers ?? []
 
   const rate = usdEurRate()
@@ -215,6 +222,21 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
       }
     })
 
+  const creditCards: CreditCard[] = balances.map((b) => ({
+    provider: b.provider,
+    label: PROVIDER_LABEL[b.provider],
+    source: b.source,
+    balanceUsd: b.balanceUsd ?? null,
+    balanceEur: b.balanceUsd === undefined ? null : toEur(b.balanceUsd, "USD", rate),
+    daysLeft: b.balanceUsd !== undefined && b.dailyUsd ? Math.max(0, b.balanceUsd) / b.dailyUsd : null,
+    manualUsd: b.manualUsd ?? null,
+    asOf: b.asOf ?? "",
+    spentSinceUsd: b.spentSinceUsd ?? null,
+    error: b.error ?? null,
+    editable: b.source !== "api",
+    consoleUrl: CONSOLE_URL[b.provider],
+  }))
+
   const providerNotes = PROVIDERS
     .map((p) => ({ p, s: spend[p] }))
     .filter(({ s }) => !s.configured || s.error)
@@ -364,12 +386,27 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
         </section>
 
         <section className="px-[max(3vw,16px)] pb-[clamp(24px,4vw,56px)]">
+          <h2 className="text-[22px] font-semibold mb-1">Credito residuo</h2>
+          <p className="text-sm text-[#62605c] mb-3.5">
+            Servizi a consumo prepagati. fal lo legge in automatico; per Anthropic e OpenAI inserisci il credito che vedi nella console e
+            la dashboard sottrae la spesa dei giorni successivi.
+          </p>
+          <CreditCards cards={creditCards} />
+        </section>
+
+        <section className="px-[max(3vw,16px)] pb-[clamp(24px,4vw,56px)]">
           <h2 className="text-[22px] font-semibold mb-3.5">Tutti gli strumenti</h2>
           <CostsManager rows={rows} ficUnlinked={ficUnlinked} />
         </section>
       </div>
     </main>
   )
+}
+
+const CONSOLE_URL: Record<Provider, string> = {
+  anthropic: "https://platform.claude.com/settings/billing",
+  openai: "https://platform.openai.com/settings/organization/billing/overview",
+  fal: "https://fal.ai/dashboard/billing",
 }
 
 function Kpi({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {

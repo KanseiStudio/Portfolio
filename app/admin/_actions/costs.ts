@@ -87,3 +87,31 @@ export async function setToolCostActiveAction(id: string, active: boolean): Prom
     return { ok: false, error: "Errore durante l'aggiornamento" }
   }
 }
+
+const creditSchema = z.object({
+  provider: z.enum(["anthropic", "openai", "fal"]),
+  amountUsd: z.coerce.number().min(0, "Importo non valido").max(9_999_999),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida"),
+})
+
+/** Credito residuo visto nella console del fornitore a una data (USD). Importo vuoto = cancella. */
+export async function saveProviderCreditAction(input: { provider: string; amountUsd: string; asOf: string }): Promise<Result> {
+  await requireAdmin()
+  try {
+    if (input.amountUsd.trim() === "") {
+      const p = creditSchema.shape.provider.safeParse(input.provider)
+      if (!p.success) return { ok: false, error: "Fornitore non valido" }
+      await prisma.providerCredit.deleteMany({ where: { provider: p.data } })
+      return done()
+    }
+    const parsed = creditSchema.safeParse({ ...input, amountUsd: input.amountUsd.replace(",", ".") })
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi" }
+    const { provider, amountUsd, asOf } = parsed.data
+    const data = { amountUsd: amountUsd.toFixed(2), asOf: new Date(`${asOf}T00:00:00Z`) }
+    await prisma.providerCredit.upsert({ where: { provider }, create: { provider, ...data }, update: data })
+    return done()
+  } catch (err) {
+    console.error("[saveProviderCredit] error:", err)
+    return { ok: false, error: "Errore durante il salvataggio" }
+  }
+}
