@@ -104,7 +104,9 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
     const vatRate = t.vatRate === null ? null : Number(t.vatRate)
     const vf = 1 + (vatRate ?? 0) / 100
     const manual = monthlyEur({ amount, currency: t.currency, period: t.period, kind: t.kind }, rate)
-    const auto = live(t.provider)
+    // La lettura automatica sostituisce l'importo solo per le voci di tipo "api": un abbonamento
+    // (es. ChatGPT Plus) resta al suo prezzo anche se è collegato allo stesso fornitore.
+    const auto = t.kind === "api" ? live(t.provider) : null
     const supplier = !auto && t.ficSupplier ? findSupplier(ficSuppliers, t.ficSupplier) : undefined
     // Priorità: API lette in automatico → fatture registrate in Fatture in Cloud → stima manuale.
     // Con le fatture, i mesi passati sono gli importi reali; il mese in corso è la stima finché
@@ -147,7 +149,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
   // Se la lettura non riesce, la riga resta in tabella con l'errore invece di sparire.
   for (const p of PROVIDERS) {
     const sp = spend[p]
-    if (sp.configured && sp.error && !tools.some((t) => t.provider === p && t.active)) {
+    if (sp.configured && sp.error && !tools.some((t) => t.provider === p && t.active && t.kind === "api")) {
       rows.push({
         id: `auto-${p}`,
         name: PROVIDER_LABEL[p],
@@ -176,7 +178,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
       continue
     }
     const s = live(p)
-    if (!s || tools.some((t) => t.provider === p && t.active)) continue
+    if (!s || tools.some((t) => t.provider === p && t.active && t.kind === "api")) continue
     const values = providerSeries(p)
     series.push({ category: "AI", values, gross: values })
     rows.push({
@@ -194,7 +196,7 @@ export default async function AdminCostsPage({ searchParams }: { searchParams: P
       ficSupplier: "",
       ficMatched: null,
       url: "",
-      notes: "Letta in automatico dalla chiave admin",
+      notes: "Consumo API letto in automatico. Il valore al mese è la stima a fine mese.",
       active: true,
       vatRate: null,
       monthlyEur: values[11],
