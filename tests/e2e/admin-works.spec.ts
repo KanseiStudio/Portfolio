@@ -17,10 +17,10 @@ test("/admin/works senza sessione reindirizza al login", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login$/)
 })
 
-test("la lista mostra i 4 lavori del seed", async ({ page }) => {
+test("la lista mostra i 5 lavori del seed", async ({ page }) => {
   await loginAsAdmin(page)
   await page.goto("/admin/works")
-  for (const s of ["kdoors", "kbox", "k-avatar", "kandinsky-lab"]) {
+  for (const s of ["kdoors", "kbox", "k-avatar", "kandinsky-lab", "social-media-ai"]) {
     await expect(page.getByTestId(`work-row-${s}`)).toBeVisible()
   }
 })
