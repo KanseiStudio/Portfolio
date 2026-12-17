@@ -275,7 +275,7 @@ export function WorkForm({ workId, initialValues, justCreated }: WorkFormProps) 
                 name="linkUrl"
                 mono
                 placeholder="https://kandinsky.kansei-studio.com"
-                hint="sito o demo del progetto — si apre in una nuova scheda; vuoto = nessun link"
+                hint="sito o demo del progetto, anche con chiave d'invito (non compare nella pagina) — si apre in una nuova scheda; vuoto = nessun link"
               />
               <BiField
                 label="Etichetta link"
