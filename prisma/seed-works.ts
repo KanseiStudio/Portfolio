@@ -1,5 +1,5 @@
 /**
- * Seed dei Works (KDoors, KBox, K-Avatar).
+ * Seed dei Works (KDoors, KBox, K-Avatar, Kandinsky Lab).
  * Non distruttivo: crea solo i lavori mancanti, quelli esistenti restano intatti.
  * Con --force riscrive tutto (upsert per slug + sostituzione completa di tag,
  * stats e sezioni) dopo aver stampato gli slug coinvolti.
@@ -484,6 +484,169 @@ const kavatar: SeedWork = {
   ],
 }
 
+// ─── Kandinsky Lab ─────────────────────────────────────────────────────────
+// Testi dalla presentazione cliente "Kandinsky Lab — Colore, forma e musica" (Kansei Studio).
+// Le immagini sono illustrazioni di concept, non riproduzioni di opere.
+
+const kandinskyLab: SeedWork = {
+  slug: "kandinsky-lab",
+  name: "Kandinsky Lab",
+  order: 4,
+  type: ["Installazione touch · Arte e musica per bambini", "Touch installation · Art and music for children"],
+  typeShort: ["Installazione touch · Bambini", "Touch installation · Children"],
+  status: ["In sviluppo", "In development"],
+  tagline: ["Ogni gesto dipinge. Ogni colore suona.", "Every gesture paints. Every colour sounds."],
+  intro: [
+    "Un atelier digitale interattivo per bambini in cui pittura, forme e suono dialogano tra loro. Il bambino dipinge con le dita, trascina forme ispirate al linguaggio dell'arte astratta e le compone liberamente: ogni gesto contribuisce alla creazione di un'opera visiva e della sua identità musicale.",
+    "An interactive digital atelier for children where painting, shapes and sound talk to each other. Children paint with their fingers, drag shapes inspired by the language of abstract art and compose them freely: every gesture helps create a visual work and its own musical identity.",
+  ],
+  summary: [
+    "Un tavolo touch dove dipingere significa anche suonare. Ogni colore ha un timbro, ogni forma una voce, e la musica cresce insieme al quadro. Alla fine il bambino dà un titolo alla sua opera e la porta a casa, con la sua firma sonora.",
+    "A touch table where painting also means playing music. Every colour has a timbre, every shape a voice, and the music grows with the picture. At the end, children give their work a title and take it home, along with its sound signature.",
+  ],
+  closing: [
+    "Il pubblico non si limita a guardare: tocca, ascolta, produce e porta con sé un risultato personale.",
+    "Visitors don't just look: they touch, listen, create and take home something of their own.",
+  ],
+  ctaLabel: ["Richiedi la presentazione", "Request the presentation"],
+  heroImage: "/works/kandinsky-lab/hero.jpg",
+  heroAlt: [
+    "Illustrazione di concept: una bambina dipinge su un tavolo touch inclinato, circondata da quadri astratti e forme sospese",
+    "Concept illustration: a girl paints on a tilted touch table, surrounded by abstract paintings and floating shapes",
+  ],
+  heroCaption: "Colore · Forma · Musica",
+  heroTone: "LIGHT",
+  tags: [
+    ["Musei", "Museums"],
+    ["Mostre", "Exhibitions"],
+    ["Laboratori didattici", "Educational workshops"],
+    ["Famiglie", "Families"],
+  ],
+  stats: [
+    { value: "3", label: ["dimensioni che dialogano: visiva, tattile, sonora", "dimensions in dialogue: visual, tactile, sound"], cardLabel: ["dimensioni", "dimensions"], onCard: true },
+    { value: "8", label: ["momenti, dal primo tocco al souvenir", "moments, from the first touch to the souvenir"], cardLabel: ["momenti", "moments"], onCard: true },
+    { value: "0", label: ["note sbagliate: ogni combinazione resta armonica", "wrong notes: every combination stays in harmony"], cardLabel: ["note sbagliate", "wrong notes"], onCard: true },
+    { value: "1:1", label: ["un'opera e la sua musica per ogni bambino", "one artwork and its music for every child"] },
+  ],
+  sections: [
+    {
+      kind: "CARDS",
+      eyebrow: ["01 — L'idea", "01 — The idea"],
+      title: ["Un atelier digitale multisensoriale.", "A multisensory digital atelier."],
+      body: [
+        "Kandinsky Lab invita il bambino a osservare e reinterpretare il linguaggio dell'arte astratta attraverso tre dimensioni che si influenzano continuamente.",
+        "Kandinsky Lab invites children to observe and reinterpret the language of abstract art through three dimensions that constantly shape each other.",
+      ],
+      items: [
+        { label: ["Visiva", "Visual"], title: ["Colori, segni, composizione", "Colours, marks, composition"], body: ["Una tela digitale e una libreria di cerchi, linee, archi e triangoli da combinare liberamente.", "A digital canvas and a library of circles, lines, arcs and triangles to combine freely."] },
+        { label: ["Tattile", "Tactile"], title: ["Tocco, movimento, manipolazione", "Touch, movement, handling"], body: ["Si dipinge con il dito; le forme si spostano, si ingrandiscono e si ruotano con le mani.", "You paint with your finger; shapes are moved, scaled and rotated by hand."] },
+        { label: ["Sonora", "Sound"], title: ["Note, timbri, ritmo", "Notes, timbres, rhythm"], body: ["Ogni scelta visiva ha una risposta musicale: il quadro diventa uno strumento.", "Every visual choice gets a musical answer: the picture becomes an instrument."] },
+      ],
+    },
+    {
+      kind: "IMAGE",
+      image: "/works/kandinsky-lab/percorso.jpg",
+      alt: [
+        "Illustrazione di concept: una bambina compone forme su un monitor touch verticale, accanto alla madre e al fratello",
+        "Concept illustration: a girl composes shapes on a vertical touch monitor, next to her mother and brother",
+      ],
+    },
+    {
+      kind: "TIMELINE",
+      eyebrow: ["02 — L'esperienza", "02 — The experience"],
+      title: ["Dal primo tocco alla composizione audiovisiva.", "From the first touch to an audiovisual composition."],
+      body: [
+        "L'esperienza è immediata e autonoma: il bambino crea liberamente e scopre che ogni decisione visiva può avere anche una risposta sonora.",
+        "The experience is immediate and self-guided: children create freely and discover that every visual decision can also have a sound response.",
+      ],
+      items: [
+        { label: ["01", "01"], title: ["Colorare", "Colour"], body: ["Si dipinge con il dito, scegliendo colore e dimensione del tratto. Nessun risultato giusto o sbagliato.", "Paint with your finger, choosing colour and brush size. No right or wrong result."] },
+        { label: ["02", "02"], title: ["Ascoltare", "Listen"], body: ["Ogni colore ha un timbro; la velocità del gesto cambia ritmo e intensità. Un tratto breve è una nota, uno lungo una frase.", "Every colour has a timbre; the speed of the gesture changes rhythm and intensity. A short stroke is a note, a long one a phrase."] },
+        { label: ["03", "03"], title: ["Comporre", "Compose"], body: ["Cerchi, linee, archi e triangoli si trascinano sulla tela e si combinano: un vocabolario da reinventare.", "Circles, lines, arcs and triangles are dragged onto the canvas and combined: a vocabulary to reinvent."] },
+        { label: ["04", "04"], title: ["Dare voce alle forme", "Give shapes a voice"], body: ["Ogni forma aggiunta entra anche nella musica, con una nota, un accordo o una breve frase.", "Every shape added also joins the music, with a note, a chord or a short phrase."] },
+        { label: ["05", "05"], title: ["Scoprire", "Discover"], body: ["Brevi didascalie compaiono nel momento del gesto e raccontano colori, forme, ritmo e astrazione.", "Short captions appear at the moment of the gesture and tell about colours, shapes, rhythm and abstraction."] },
+        { label: ["06", "06"], title: ["Costruire", "Build"], body: ["La musica nasce dal silenzio e cresce a strati con le scelte del bambino.", "The music starts from silence and grows in layers with the child's choices."] },
+        { label: ["07", "07"], title: ["Celebrare", "Celebrate"], body: ["«Ho finito»: l'interfaccia scompare, l'opera va a tutto schermo con la sua musica e riceve un titolo.", "“I'm done”: the interface disappears, the work goes full screen with its music and gets a title."] },
+        { label: ["08", "08"], title: ["Condividere", "Share"], body: ["Con l'e-mail di un adulto l'opera arriva a casa, insieme a un link per riascoltare la sua firma sonora.", "With an adult's e-mail the work arrives at home, along with a link to listen to its sound signature again."] },
+      ],
+    },
+    {
+      kind: "GALLERY",
+      eyebrow: ["03 — Dentro l'atelier", "03 — Inside the atelier"],
+      title: ["Dipingere significa anche suonare.", "Painting also means playing music."],
+      items: [
+        { image: "/works/kandinsky-lab/colorare.jpg", alt: ["Un dito sceglie un colore dalla tavolozza sulla tela digitale", "A finger picks a colour from the palette on the digital canvas"], label: ["Colorare", "Colour"], body: ["Tavolozza semplice, pennelli di più dimensioni e gomma.", "A simple palette, brushes in several sizes and an eraser."] },
+        { image: "/works/kandinsky-lab/comporre.jpg", alt: ["Forme astratte trascinate e sovrapposte sulla tela", "Abstract shapes dragged and layered on the canvas"], label: ["Comporre", "Compose"], body: ["Ogni forma si sposta, si ingrandisce e si ruota.", "Every shape can be moved, scaled and rotated."] },
+        { image: "/works/kandinsky-lab/scoprire.jpg", alt: ["Un triangolo sulla tela con accanto una breve didascalia", "A triangle on the canvas with a short caption beside it"], label: ["Scoprire", "Discover"], body: ["Testi brevi, adatti ai bambini, validati dal museo.", "Short, child-friendly texts, validated by the museum."] },
+        { image: "/works/kandinsky-lab/condividere.jpg", alt: ["L'opera finita viene inviata via e-mail e arriva sul telefono", "The finished work is sent by e-mail and arrives on a phone"], label: ["Condividere", "Share"], body: ["Un souvenir digitale: l'immagine e la sua musica.", "A digital souvenir: the image and its music."] },
+      ],
+    },
+    {
+      kind: "CARDS",
+      eyebrow: ["04 — Dare voce alle forme", "04 — Giving shapes a voice"],
+      title: ["Ogni elemento ha una propria voce.", "Every element has its own voice."],
+      body: [
+        "Quando una forma viene aggiunta alla tela entra anche nella dimensione musicale. Ogni elemento è associato a una nota, un accordo, un timbro o una breve frase.",
+        "When a shape is added to the canvas it also enters the musical dimension. Every element is linked to a note, a chord, a timbre or a short phrase.",
+      ],
+      items: [
+        { label: ["Cerchi", "Circles"], body: ["Suoni morbidi e continui.", "Soft, sustained sounds."] },
+        { label: ["Triangoli", "Triangles"], body: ["Accenti più brillanti e definiti.", "Brighter, sharper accents."] },
+        { label: ["Linee", "Lines"], body: ["Sequenze e movimenti sonori.", "Sequences and movements of sound."] },
+        { label: ["Forme organiche", "Organic shapes"], body: ["Texture più fluide e atmosferiche.", "More fluid, atmospheric textures."] },
+      ],
+    },
+    {
+      kind: "QUOTE",
+      title: ["Non esiste una nota sbagliata", "There's no such thing as a wrong note"],
+      body: [
+        "La musica non è un sottofondo: nasce dalle scelte del bambino. Le combinazioni sono progettate per restare armoniche, così ogni quadro ha la sua composizione.",
+        "The music isn't a background: it comes from the child's choices. Combinations are designed to stay in harmony, so every picture has its own composition.",
+      ],
+    },
+    {
+      kind: "IMAGE",
+      eyebrow: ["05 — Celebrare", "05 — Celebrate"],
+      title: ["La tua opera, la tua musica.", "Your artwork, your music."],
+      body: [
+        "Quando il bambino preme «Ho finito», l'interfaccia scompare e l'opera viene presentata a tutto schermo, come un vero quadro, mentre suona la composizione che ha creato.",
+        "When the child presses “I'm done”, the interface disappears and the work is shown full screen, like a real painting, while the composition they created plays.",
+      ],
+      image: "/works/kandinsky-lab/celebrare.jpg",
+      alt: [
+        "Opera astratta coloratissima presentata a tutto schermo come un quadro",
+        "A vividly coloured abstract work shown full screen like a painting",
+      ],
+    },
+    {
+      kind: "SPECS",
+      eyebrow: ["06 — Installazione", "06 — Installation"],
+      title: ["Pensata per museo, mostra o laboratorio.", "Designed for museums, exhibitions and workshops."],
+      body: [
+        "Può essere fruita in autonomia o come attività guidata, con un educatore o un facilitatore.",
+        "It can be used on one's own or as a guided activity, with an educator or facilitator.",
+      ],
+      items: [
+        { label: ["Formato", "Format"], body: ["Tavolo touch, monitor verticale o postazione kiosk", "Touch table, vertical monitor or kiosk station"] },
+        { label: ["Pubblico", "Audience"], body: ["Bambini e famiglie, singoli o in gruppo", "Children and families, alone or in groups"] },
+        { label: ["Audio", "Audio"], body: ["Diffuso in postazione o con soluzione dedicata", "Played at the station or through a dedicated setup"] },
+        { label: ["Gestione", "Operation"], body: ["Reset automatico dopo inattività", "Automatic reset after inactivity"] },
+        { label: ["Contenuti", "Content"], body: ["Didascalie scritte e validate con il museo, aggiornabili", "Captions written and validated with the museum, updatable"] },
+        { label: ["Souvenir", "Souvenir"], body: ["Opera via e-mail a un adulto, con link alla firma sonora", "Artwork by e-mail to an adult, with a link to its sound signature"] },
+        { label: ["Privacy", "Privacy"], body: ["Dati usati solo per l'invio richiesto", "Data used only for the requested delivery"] },
+      ],
+    },
+    {
+      kind: "IMAGE",
+      image: "/works/kandinsky-lab/laboratorio.jpg",
+      alt: [
+        "Illustrazione di concept: due bambini compongono forme su un tavolo touch insieme a un'educatrice",
+        "Concept illustration: two children compose shapes on a touch table with an educator",
+      ],
+    },
+  ],
+}
+
 // ─── Scrittura ─────────────────────────────────────────────────────────────
 
 const it = (t?: T) => t?.[0] ?? null
@@ -567,7 +730,7 @@ async function seedWork(w: SeedWork) {
 
 async function main() {
   const force = process.argv.includes("--force")
-  const all = [kdoors, kbox, kavatar]
+  const all = [kdoors, kbox, kavatar, kandinskyLab]
   const existing = new Set(
     (await prisma.work.findMany({ where: { slug: { in: all.map((w) => w.slug) } }, select: { slug: true } })).map(
       (w) => w.slug,
