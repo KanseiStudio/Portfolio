@@ -1,5 +1,5 @@
 /**
- * Seed dei Works (KDoors, KBox, K-Avatar, Kandinsky Lab).
+ * Seed dei Works (KDoors, KBox, K-Avatar, Kandinsky Lab, Social Media AI).
  * Non distruttivo: crea solo i lavori mancanti, quelli esistenti restano intatti.
  * Con --force riscrive tutto (upsert per slug + sostituzione completa di tag,
  * stats e sezioni) dopo aver stampato gli slug coinvolti.
@@ -647,6 +647,149 @@ const kandinskyLab: SeedWork = {
   ],
 }
 
+// ─── Social Media AI ───────────────────────────────────────────────────────
+// Testi dal README del progetto SocialMediaAI. Le immagini sono schede grafiche
+// composte con lo stesso stile del sistema (1080×1350, Saira, filetto rosso).
+
+const socialMediaAi: SeedWork = {
+  slug: "social-media-ai",
+  name: "Social Media AI",
+  order: 5,
+  type: ["Sistema editoriale · Agente AI", "Editorial system · AI agent"],
+  typeShort: ["Social media · AI", "Social media · AI"],
+  status: ["In uso", "In use"],
+  tagline: [
+    "L'agente scrive. Una persona approva. Il sistema pubblica.",
+    "The agent writes. A person approves. The system publishes.",
+  ],
+  intro: [
+    "Un sistema di pubblicazione sui social guidato da un agente AI. Legge i materiali del brand, presentazioni, testi, immagini e video, prepara le proposte di post e riempie il calendario. Nessun post esce senza l'approvazione di una persona: poi il sistema lo pubblica all'orario previsto e ne raccoglie le statistiche.",
+    "A social media publishing system driven by an AI agent. It reads the brand's materials, presentations, texts, images and videos, drafts post proposals and fills the calendar. No post goes out without a person's approval: then the system publishes it at the scheduled time and collects its statistics.",
+  ],
+  summary: [
+    "Un agente AI che trasforma i materiali del brand in post, riempie il calendario e impara dai numeri. Una persona approva ogni uscita: il sistema pubblica e misura.",
+    "An AI agent that turns the brand's materials into posts, fills the calendar and learns from the numbers. A person approves every post: the system publishes and measures.",
+  ],
+  closing: [
+    "Più costanza sui social, senza cedere il controllo: l'ultima parola resta a una persona.",
+    "More consistency on social media, without giving up control: the last word stays with a person.",
+  ],
+  ctaLabel: ["Richiedi una demo", "Request a demo"],
+  heroImage: "/works/social-media-ai/hero.jpg",
+  heroAlt: [
+    "Scheda grafica composta dal sistema: «Dal materiale al post. Con una persona che approva.»",
+    "Graphic card composed by the system: “From material to post. With a person who approves.”",
+  ],
+  heroCaption: "Scheda generata dal sistema",
+  heroTone: "LIGHT",
+  tags: [
+    ["Brand", "Brands"],
+    ["Studi creativi", "Creative studios"],
+    ["Comunicazione", "Communication"],
+    ["Social media", "Social media"],
+  ],
+  stats: [
+    { value: "3", label: ["livelli che impediscono di pubblicare senza approvazione", "layers that prevent publishing without approval"], cardLabel: ["livelli di controllo", "control layers"], onCard: true },
+    { value: "0", label: ["post pubblicati senza una persona che li ha approvati", "posts published without a person approving them"], cardLabel: ["post senza approvazione", "unapproved posts"], onCard: true },
+    { value: "7", label: ["giorni di calendario riempiti in anticipo", "days of calendar filled in advance"], cardLabel: ["giorni pianificati", "days planned"], onCard: true },
+    { value: "0–100", label: ["punteggio di pertinenza per ogni proposta", "relevance score for every proposal"] },
+    { value: "5′", label: ["tra un invio automatico e l'altro", "between one automatic dispatch and the next"] },
+  ],
+  sections: [
+    {
+      kind: "CARDS",
+      eyebrow: ["01 — Il problema", "01 — The problem"],
+      title: ["Pubblicare con costanza costa più che produrre.", "Publishing consistently costs more than producing."],
+      body: [
+        "Presentazioni, video e progetti esistono già. Trasformarli ogni settimana in post per ogni social richiede tempo che uno studio raramente ha. E gli strumenti che pubblicano da soli tolgono la cosa più importante: il controllo.",
+        "Presentations, videos and projects already exist. Turning them into posts for every channel, every week, takes time a studio rarely has. And tools that publish on their own take away the most important thing: control.",
+      ],
+      items: [
+        { label: ["01", "01"], title: ["Materiali fermi", "Idle materials"], body: ["Il lavoro migliore resta nelle cartelle, invece di diventare racconto.", "The best work stays in folders instead of becoming a story."] },
+        { label: ["02", "02"], title: ["Calendario vuoto", "Empty calendar"], body: ["Senza un ritmo, i canali si spengono e il pubblico si dimentica.", "Without a rhythm, channels go quiet and the audience forgets."] },
+        { label: ["03", "03"], title: ["Automazione cieca", "Blind automation"], body: ["Un testo sbagliato pubblicato in automatico costa più di un post mancato.", "A wrong text published automatically costs more than a missed post."] },
+      ],
+    },
+    {
+      kind: "TIMELINE",
+      eyebrow: ["02 — Come funziona", "02 — How it works"],
+      title: ["Dal materiale al post, passo per passo.", "From material to post, step by step."],
+      body: [
+        "L'agente lavora solo sui fatti dei materiali del brand. Ogni passaggio lascia una traccia nel registro: chi, quando, cosa.",
+        "The agent works only with facts from the brand's materials. Every step leaves a trace in the log: who, when, what.",
+      ],
+      items: [
+        { label: ["01", "01"], title: ["Libreria", "Library"], body: ["Legge la cartella dei materiali: PDF, testi, immagini e video. Dai PDF estrae le fotografie e le pagine.", "Reads the materials folder: PDFs, texts, images and videos. Extracts photos and pages from PDFs."] },
+        { label: ["02", "02"], title: ["Analisi", "Analysis"], body: ["Per ogni file prepara una scheda con i fatti pubblicabili. Prezzi, nomi e riferimenti interni restano fuori.", "For each file it prepares a sheet of publishable facts. Prices, names and internal references stay out."] },
+        { label: ["03", "03"], title: ["Scrittura", "Writing"], body: ["Scrive i post per ogni social, con il tono del brand, senza ripetere gli ultimi usciti e tenendo conto dei rifiuti.", "Writes posts for each channel, in the brand's voice, without repeating recent ones and learning from rejections."] },
+        { label: ["04", "04"], title: ["Valutazione", "Review"], body: ["Un secondo passaggio, separato, dà un punteggio di pertinenza: sotto la soglia la proposta viene scartata.", "A separate second pass gives a relevance score: below the threshold the proposal is discarded."] },
+        { label: ["05", "05"], title: ["Approvazione", "Approval"], body: ["Una persona approva, modifica o rifiuta. Un post modificato dopo l'approvazione torna in coda.", "A person approves, edits or rejects. A post edited after approval goes back to the queue."] },
+        { label: ["06", "06"], title: ["Pubblicazione", "Publishing"], body: ["All'orario previsto il post parte verso i social, una sola volta, rispettando i limiti delle piattaforme.", "At the scheduled time the post goes out to the channels, once only, within the platforms' limits."] },
+        { label: ["07", "07"], title: ["Statistiche", "Statistics"], body: ["Legge i numeri di canali e post e confronta che cosa rende di più per formato, giorno e ora.", "Reads channel and post figures and compares what performs best by format, day and time."] },
+      ],
+    },
+    {
+      kind: "QUOTE",
+      title: ["La regola", "The rule"],
+      body: [
+        "Nessun post esce senza una persona che l'ha approvato. Lo impediscono tre livelli insieme: il flusso dei post, il database e il connettore di pubblicazione.",
+        "No post goes out without a person who approved it. Three layers prevent it together: the post workflow, the database and the publishing connector.",
+      ],
+    },
+    {
+      kind: "GALLERY",
+      eyebrow: ["03 — Schede grafiche", "03 — Graphic cards"],
+      title: ["Quando manca una foto, la scheda la compone il sistema.", "When there's no photo, the system composes the card."],
+      body: [
+        "Una frase del post, il nome del brand e un filetto nel suo colore, nel formato verticale di Instagram. Tre stili, con il font e il logo del cliente.",
+        "A sentence from the post, the brand name and a rule in its colour, in Instagram's vertical format. Three styles, with the client's own font and logo.",
+      ],
+      items: [
+        { image: "/works/social-media-ai/scheda-scura.jpg", alt: ["Scheda scura con la frase «Apri la porta. Dietro ci sei già tu.»", "Dark card with the sentence “Apri la porta. Dietro ci sei già tu.”"], label: ["Scura", "Dark"] },
+        { image: "/works/social-media-ai/scheda-chiara.jpg", alt: ["Scheda chiara con la frase «Una teca di luce che contiene un mondo intero.»", "Light card with the sentence “Una teca di luce che contiene un mondo intero.”"], label: ["Chiara", "Light"] },
+        { image: "/works/social-media-ai/scheda-tinta.jpg", alt: ["Scheda rossa a tinta piena con la frase «Ogni gesto dipinge. Ogni colore suona.»", "Solid red card with the sentence “Ogni gesto dipinge. Ogni colore suona.”"], label: ["A tinta piena", "Solid colour"] },
+      ],
+    },
+    {
+      kind: "CARDS",
+      eyebrow: ["04 — Da dove nascono i post", "04 — Where posts come from"],
+      title: ["Materiali propri, collezione, settore.", "Own materials, collection, industry."],
+      body: [
+        "Un mix deciso dal brand, canale per canale. I contenuti di altri autori si usano solo con il loro permesso o come semplice spunto.",
+        "A mix decided by the brand, channel by channel. Other authors' content is used only with their permission or as a mere starting point.",
+      ],
+      items: [
+        { label: ["Materiali", "Materials"], title: ["Dal lavoro del brand", "From the brand's work"], body: ["Presentazioni, progetti e video diventano post con i soli fatti verificati.", "Presentations, projects and videos become posts using only verified facts."] },
+        { label: ["Collezione", "Collection"], title: ["Ripubblicazioni con permesso", "Reposts with permission"], body: ["Escono solo con il permesso dell'autore registrato e il credito nel testo.", "They go out only with the author's recorded permission and credit in the text."] },
+        { label: ["Settore", "Industry"], title: ["Notizie e spunti", "News and ideas"], body: ["Feed di siti e riviste di settore, scelti per somiglianza con i temi del brand.", "Feeds from industry sites and magazines, picked for similarity to the brand's themes."] },
+        { label: ["Argomenti", "Topics"], title: ["Temi nuovi, approvati", "New topics, approved"], body: ["L'agente propone argomenti nuovi; entrano nel calendario solo dopo l'approvazione.", "The agent suggests new topics; they enter the calendar only after approval."] },
+      ],
+    },
+    {
+      kind: "CARDS",
+      items: [
+        { title: ["Il calendario si riempie da solo", "The calendar fills itself"], body: ["Per ogni slot libero della cadenza l'agente prepara una proposta, entro un tetto giornaliero, e la lascia in coda.", "For every free slot in the schedule the agent drafts a proposal, within a daily cap, and leaves it in the queue."] },
+        { title: ["Un consigliere che legge i numeri", "An advisor that reads the numbers"], body: ["Incrocia statistiche e materiali e suggerisce formato, giorno, ora e contenuto per ogni canale.", "Cross-checks statistics and materials and suggests format, day, time and content for each channel."] },
+        { title: ["Costi sotto controllo", "Costs under control"], body: ["La spesa per l'intelligenza artificiale è registrata e visibile nelle statistiche.", "AI spending is recorded and visible in the statistics."] },
+      ],
+    },
+    {
+      kind: "SPECS",
+      eyebrow: ["05 — Specifiche", "05 — Specifications"],
+      title: ["Un pannello, tutti i canali.", "One panel, every channel."],
+      items: [
+        { label: ["Canali", "Channels"], body: ["Instagram, Facebook, X, YouTube, TikTok e gli altri social collegati a Postiz", "Instagram, Facebook, X, YouTube, TikTok and the other networks connected to Postiz"] },
+        { label: ["Pannello", "Panel"], body: ["Coda di approvazione, calendario, collezione, archivio, statistiche, registro", "Approval queue, calendar, collection, archive, statistics, log"] },
+        { label: ["Accesso", "Access"], body: ["Utenti con password cifrata e sessioni", "Users with encrypted passwords and sessions"] },
+        { label: ["Modello", "Model"], body: ["Claude di Anthropic, a consumo", "Anthropic's Claude, pay as you go"] },
+        { label: ["Formati", "Formats"], body: ["Testi, immagini adattate a 4:5 e 1,91:1, video", "Texts, images fitted to 4:5 and 1.91:1, videos"] },
+        { label: ["Statistiche", "Statistics"], body: ["7, 30 e 90 giorni; confronto per tipo, formato, giorno e ora", "7, 30 and 90 days; comparison by type, format, day and time"] },
+        { label: ["Registro", "Log"], body: ["Ogni cambio di stato con data, autore e nota", "Every status change with date, author and note"] },
+      ],
+    },
+  ],
+}
+
 // ─── Scrittura ─────────────────────────────────────────────────────────────
 
 const it = (t?: T) => t?.[0] ?? null
@@ -730,7 +873,7 @@ async function seedWork(w: SeedWork) {
 
 async function main() {
   const force = process.argv.includes("--force")
-  const all = [kdoors, kbox, kavatar, kandinskyLab]
+  const all = [kdoors, kbox, kavatar, kandinskyLab, socialMediaAi]
   const existing = new Set(
     (await prisma.work.findMany({ where: { slug: { in: all.map((w) => w.slug) } }, select: { slug: true } })).map(
       (w) => w.slug,
