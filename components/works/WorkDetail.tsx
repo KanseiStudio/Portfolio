@@ -65,6 +65,16 @@ export function HudFigure({
   )
 }
 
+/** Link esterno al sito/demo del progetto: <a> nativo in nuova scheda (non il Link di next-intl) */
+async function ProjectLink({ link, className }: { link: NonNullable<LocalizedWork["link"]>; className?: string }) {
+  const t = await getTranslations("Works")
+  return (
+    <a href={link.url} target="_blank" rel="noopener noreferrer" className={cn(ws.cta, className)} data-testid="work-project-link">
+      {link.label ?? t("projectLink")} <Arrow>↗</Arrow>
+    </a>
+  )
+}
+
 export function WorkHero({ work }: { work: LocalizedWork }) {
   return (
     <section className="grid gap-10 md:gap-14 items-center pt-10 pb-16 md:pb-[88px]" style={autoGrid(440)}>
@@ -82,6 +92,7 @@ export function WorkHero({ work }: { work: LocalizedWork }) {
             ))}
           </ul>
         )}
+        {work.link && <ProjectLink link={work.link} className="self-start" />}
       </div>
       <HudFigure work={work} ratio="4 / 5" sizes="(max-width: 959px) 100vw, 590px" eager />
     </section>
@@ -120,6 +131,7 @@ export async function WorkNext({ work }: { work: LocalizedWork }) {
           <Link href="/contact" className={ws.cta}>
             {work.ctaLabel ?? t("defaultCta")} <Arrow />
           </Link>
+          {work.link && <ProjectLink link={work.link} />}
           <Link href="/works" className={cn(ws.cta, "border-transparent")}>
             <Arrow>←</Arrow> {t("allWorks")}
           </Link>

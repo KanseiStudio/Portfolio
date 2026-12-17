@@ -25,6 +25,7 @@ export function workToFormValues(w: WorkWithChildren): WorkFormValues {
     summaryIt: s(w.summaryIt), summaryEn: s(w.summaryEn),
     closingIt: s(w.closingIt), closingEn: s(w.closingEn),
     ctaLabelIt: s(w.ctaLabelIt), ctaLabelEn: s(w.ctaLabelEn),
+    linkUrl: s(w.linkUrl), linkLabelIt: s(w.linkLabelIt), linkLabelEn: s(w.linkLabelEn),
     heroImage: w.heroImage,
     heroAltIt: w.heroAltIt, heroAltEn: w.heroAltEn,
     heroCaption: s(w.heroCaption),

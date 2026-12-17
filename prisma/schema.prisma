@@ -253,6 +253,9 @@ model Work {
   closingEn   String?  @map("closing_en") @db.Text
   ctaLabelIt  String?  @map("cta_label_it") @db.VarChar(120)
   ctaLabelEn  String?  @map("cta_label_en") @db.VarChar(120)
+  linkUrl     String?  @map("link_url") @db.VarChar(500) // sito o demo del progetto, link esterno
+  linkLabelIt String?  @map("link_label_it") @db.VarChar(120) // fallback: Works.projectLink
+  linkLabelEn String?  @map("link_label_en") @db.VarChar(120)
   heroImage   String   @map("hero_image") @db.VarChar(500)
   heroAltIt   String   @map("hero_alt_it") @db.VarChar(300)
   heroAltEn   String   @map("hero_alt_en") @db.VarChar(300)

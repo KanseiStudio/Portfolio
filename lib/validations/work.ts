@@ -196,6 +196,15 @@ export const workFormSchema = z.object({
   closingEn: text(1000),
   ctaLabelIt: text(120),
   ctaLabelEn: text(120),
+  linkUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || /^https:\/\/[^\s/]+\.[^\s]+$/.test(v), {
+      message: "Usa un indirizzo completo che inizia con https://",
+    }),
+  linkLabelIt: text(120),
+  linkLabelEn: text(120),
   heroImage: imageRef.refine((v) => v !== "", { message: "Immagine hero obbligatoria" }),
   heroAltIt: req("Alt IT", 300),
   heroAltEn: req("Alt EN", 300),
@@ -242,6 +251,7 @@ export const emptyWorkForm: WorkFormValues = {
   taglineIt: "", taglineEn: "", introIt: "", introEn: "",
   summaryIt: "", summaryEn: "", closingIt: "", closingEn: "",
   ctaLabelIt: "", ctaLabelEn: "",
+  linkUrl: "", linkLabelIt: "", linkLabelEn: "",
   heroImage: "", heroAltIt: "", heroAltEn: "", heroCaption: "", heroTone: "DARK",
   tags: [], stats: [], sections: [],
 }
