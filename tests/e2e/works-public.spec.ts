@@ -36,10 +36,18 @@ test("il «Prossimo» cicla: l'ultimo torna al primo", async ({ page }) => {
   await expect(next).toHaveAttribute("href", "/it/works/kdoors")
 })
 
-test("Kandinsky Lab ha il link al sito del progetto, in una nuova scheda", async ({ page }) => {
+test("Kandinsky Lab ha il link al sito del progetto, in una nuova scheda, senza l'URL vero nella pagina", async ({
+  page,
+  request,
+}) => {
   await page.goto("/it/works/kandinsky-lab")
   const links = page.getByTestId("work-project-link")
-  await expect(links.first()).toHaveAttribute("href", "https://kandinsky.kansei-studio.com")
+  await expect(links.first()).toHaveAttribute("href", "/api/works/kandinsky-lab/link")
+  expect(await page.content()).not.toContain("kandinsky.kansei-studio.com")
+  const res = await request.get("/api/works/kandinsky-lab/link", { maxRedirects: 0 })
+  expect(res.status()).toBe(302)
+  expect(res.headers()["location"]).toMatch(/^https:\/\/kandinsky\.kansei-studio\.com/)
+  expect((await request.get("/api/works/inesistente/link", { maxRedirects: 0 })).status()).toBe(404)
   await expect(links.first()).toHaveAttribute("target", "_blank")
   await expect(links.first()).toContainText("Visita il progetto")
 })

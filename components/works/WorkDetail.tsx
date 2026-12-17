@@ -65,11 +65,14 @@ export function HudFigure({
   )
 }
 
-/** Link esterno al sito/demo del progetto: <a> nativo in nuova scheda (non il Link di next-intl) */
+/**
+ * Link esterno al sito/demo del progetto: <a> nativo in nuova scheda (non il Link di next-intl).
+ * Punta alla route di redirect, così l'URL vero (es. con chiave d'invito) non è nell'HTML.
+ */
 async function ProjectLink({ link, className }: { link: NonNullable<LocalizedWork["link"]>; className?: string }) {
   const t = await getTranslations("Works")
   return (
-    <a href={link.url} target="_blank" rel="noopener noreferrer" className={cn(ws.cta, className)} data-testid="work-project-link">
+    <a href={link.href} target="_blank" rel="noopener noreferrer" className={cn(ws.cta, className)} data-testid="work-project-link">
       {link.label ?? t("projectLink")} <Arrow>↗</Arrow>
     </a>
   )
