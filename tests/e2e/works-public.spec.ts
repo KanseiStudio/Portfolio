@@ -7,14 +7,15 @@ const WORKS = [
   { slug: "kdoors", name: "KDoors" },
   { slug: "kbox", name: "KBox" },
   { slug: "k-avatar", name: "K-Avatar" },
+  { slug: "kandinsky-lab", name: "Kandinsky Lab" },
 ]
 
 for (const locale of ["it", "en"]) {
-  test(`/${locale}/works risponde 200 e mostra 3 schede`, async ({ page }) => {
+  test(`/${locale}/works risponde 200 e mostra 4 schede`, async ({ page }) => {
     const res = await page.goto(`/${locale}/works`)
     expect(res?.status()).toBe(200)
-    await expect(page.getByTestId("work-card")).toHaveCount(3)
-    await expect(page.getByTestId("works-count")).toHaveText("03")
+    await expect(page.getByTestId("work-card")).toHaveCount(4)
+    await expect(page.getByTestId("works-count")).toHaveText("04")
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Works")
   })
 }
@@ -29,7 +30,7 @@ test("ogni pagina progetto ha l'H1 giusto", async ({ page }) => {
 })
 
 test("il «Prossimo» cicla: l'ultimo torna al primo", async ({ page }) => {
-  await page.goto("/it/works/k-avatar")
+  await page.goto("/it/works/kandinsky-lab")
   const next = page.getByRole("link", { name: /Prossimo · 01\s*KDoors/ })
   await expect(next).toHaveAttribute("href", "/it/works/kdoors")
 })
@@ -108,8 +109,8 @@ test.describe("bozza", () => {
     const anon = await browser.newContext()
     const visitor = await anon.newPage()
     await visitor.goto("/it/works")
-    await expect(visitor.getByTestId("work-card")).toHaveCount(2)
-    await expect(visitor.getByTestId("works-count")).toHaveText("02")
+    await expect(visitor.getByTestId("work-card")).toHaveCount(3)
+    await expect(visitor.getByTestId("works-count")).toHaveText("03")
     expect((await visitor.goto("/it/works/kbox"))?.status()).toBe(404)
     expect((await visitor.goto("/it/works/kbox?preview=1"))?.status()).toBe(404) // senza sessione
     // Il "Prossimo" salta la bozza

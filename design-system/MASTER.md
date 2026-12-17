@@ -268,12 +268,12 @@ Le immagini vanno **dal browser direttamente a Vercel Blob**: il file non passa 
 ```bash
 npx prisma migrate dev --name <nome>   # nuova migration, applicata al DB di SVILUPPO (.env.local)
 # produzione: nessun comando locale, la applica Vercel in build → vedi "Database e migration"
-npm run seed:works                     # crea SOLO i lavori mancanti (KDoors, KBox, K-Avatar); quelli esistenti restano intatti
-npm run seed:works -- --force          # riscrive TUTTO (campi, tag, stats, sezioni) dei 3 lavori; prima stampa gli slug coinvolti
+npm run seed:works                     # crea SOLO i lavori mancanti (KDoors, KBox, K-Avatar, Kandinsky Lab); quelli esistenti restano intatti
+npm run seed:works -- --force          # riscrive TUTTO (campi, tag, stats, sezioni) dei 4 lavori; prima stampa gli slug coinvolti
 npm run test:e2e                       # Playwright (usa .env.local; avvia/riusa `npm run dev`)
 ```
 - Senza `--force` il seed è sicuro da rilanciare: non tocca mai un lavoro già presente, nemmeno se modificato dall'admin.
-- `--force` sovrascrive le modifiche fatte dall'admin sui 3 lavori: usarlo solo per riallineare un DB ai contenuti del seed (es. dopo aver aggiunto un campo come `typeShort`).
+- `--force` sovrascrive le modifiche fatte dall'admin sui lavori del seed: usarlo solo per riallineare un DB ai contenuti del seed (es. dopo aver aggiunto un campo come `typeShort`).
 
 ## Works — pagine pubbliche (aggiunto Task works-2)
 
