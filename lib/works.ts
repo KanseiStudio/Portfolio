@@ -77,6 +77,8 @@ export interface LocalizedWorkSummary {
 export interface LocalizedWork extends LocalizedWorkSummary {
   closing: string | null
   ctaLabel: string | null
+  /** Link esterno al sito o alla demo del progetto (https), con etichetta localizzata o null */
+  link: { url: string; label: string | null } | null
   /** Stats della fascia in pagina (onPage) */
   stats: LocalizedWorkStat[]
   sections: LocalizedWorkSection[]
@@ -209,6 +211,7 @@ export async function getWorkBySlug(
     ...localizeSummary(locale, w, index + 1),
     closing: pick(locale, { it: w.closingIt, en: w.closingEn }),
     ctaLabel: pick(locale, { it: w.ctaLabelIt, en: w.ctaLabelEn }),
+    link: w.linkUrl ? { url: w.linkUrl, label: pick(locale, { it: w.linkLabelIt, en: w.linkLabelEn }) } : null,
     stats: w.stats.filter((s) => s.onPage).map((s) => localizeStat(locale, s)),
     sections: w.sections.map((s) => ({
       id: s.id,

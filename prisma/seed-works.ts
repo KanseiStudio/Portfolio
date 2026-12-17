@@ -55,6 +55,8 @@ interface SeedWork {
   summary?: T
   closing?: T
   ctaLabel?: T
+  linkUrl?: string
+  linkLabel?: T
   heroImage: string
   heroAlt: T
   heroCaption?: string
@@ -509,6 +511,7 @@ const kandinskyLab: SeedWork = {
     "Visitors don't just look: they touch, listen, create and take home something of their own.",
   ],
   ctaLabel: ["Richiedi la presentazione", "Request the presentation"],
+  linkUrl: "https://kandinsky.kansei-studio.com",
   heroImage: "/works/kandinsky-lab/hero.jpg",
   heroAlt: [
     "Illustrazione di concept: una bambina dipinge su un tavolo touch inclinato, circondata da quadri astratti e forme sospese",
@@ -808,6 +811,8 @@ async function seedWork(w: SeedWork) {
     summaryIt: it(w.summary), summaryEn: en(w.summary),
     closingIt: it(w.closing), closingEn: en(w.closing),
     ctaLabelIt: it(w.ctaLabel), ctaLabelEn: en(w.ctaLabel),
+    linkUrl: w.linkUrl ?? null,
+    linkLabelIt: it(w.linkLabel), linkLabelEn: en(w.linkLabel),
     heroImage: w.heroImage,
     heroAltIt: w.heroAlt[0], heroAltEn: w.heroAlt[1],
     heroCaption: w.heroCaption ?? null,

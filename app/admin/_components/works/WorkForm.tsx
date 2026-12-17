@@ -49,6 +49,7 @@ const FIELD_TAB: Record<keyof WorkFormValues, TabKey> = {
   stats: "stats",
   sections: "sections",
   closingIt: "closing", closingEn: "closing", ctaLabelIt: "closing", ctaLabelEn: "closing",
+  linkUrl: "closing", linkLabelIt: "closing", linkLabelEn: "closing",
 }
 
 function countLeafErrors(node: unknown): number {
@@ -268,6 +269,19 @@ export function WorkForm({ workId, initialValues, justCreated }: WorkFormProps) 
                 base="ctaLabel"
                 hint="es. Richiedi una demo — porta ai Contatti"
                 placeholder={{ it: "Richiedi la presentazione", en: "Request the presentation" }}
+              />
+              <Field
+                label="Link al progetto"
+                name="linkUrl"
+                mono
+                placeholder="https://kandinsky.kansei-studio.com"
+                hint="sito o demo del progetto — si apre in una nuova scheda; vuoto = nessun link"
+              />
+              <BiField
+                label="Etichetta link"
+                base="linkLabel"
+                hint="facoltativa"
+                placeholder={{ it: "Visita il progetto", en: "Visit the project" }}
               />
             </div>
           </Panel>

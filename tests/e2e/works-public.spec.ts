@@ -36,6 +36,14 @@ test("il «Prossimo» cicla: l'ultimo torna al primo", async ({ page }) => {
   await expect(next).toHaveAttribute("href", "/it/works/kdoors")
 })
 
+test("Kandinsky Lab ha il link al sito del progetto, in una nuova scheda", async ({ page }) => {
+  await page.goto("/it/works/kandinsky-lab")
+  const links = page.getByTestId("work-project-link")
+  await expect(links.first()).toHaveAttribute("href", "https://kandinsky.kansei-studio.com")
+  await expect(links.first()).toHaveAttribute("target", "_blank")
+  await expect(links.first()).toContainText("Visita il progetto")
+})
+
 test("/it/works/inesistente risponde 404", async ({ page }) => {
   const res = await page.goto("/it/works/inesistente")
   expect(res?.status()).toBe(404)

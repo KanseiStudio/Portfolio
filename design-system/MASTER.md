@@ -214,7 +214,7 @@ Ogni pagina √® composta da **sezioni a blocchi ordinabili**: un lavoro nuovo pu√
 ### Modello (`prisma/schema.prisma`)
 | Modello | Contenuto |
 |---|---|
-| `Work` (`works`) | slug, name (non tradotto), order, published, tipologia, tipologia breve (`typeShort`, solo tabella indice, fallback tipologia), stato, tagline, intro, testo scheda indice (`summary`, fallback intro), frase finale, etichetta CTA, hero (immagine, alt, didascalia, `heroTone`) |
+| `Work` (`works`) | slug, name (non tradotto), order, published, tipologia, tipologia breve (`typeShort`, solo tabella indice, fallback tipologia), stato, tagline, intro, testo scheda indice (`summary`, fallback intro), frase finale, etichetta CTA, hero (immagine, alt, didascalia, `heroTone`), link esterno al progetto (`linkUrl` https + etichetta IT/EN facoltativa, fallback `Works.projectLink`; in pagina compare nell'hero e accanto alla CTA finale, `<a target="_blank">`) |
 | `WorkTag` | tag ordinati (IT/EN) |
 | `WorkStat` | `value` + etichetta; `onPage` = fascia stats sotto l'hero; `onCard` = scheda dell'indice (**max 3**, con `cardLabel` breve opzionale) |
 | `WorkSection` | `kind` + eyebrow/titolo/testo, intestazioni colonne (`columns`, solo TABLE), immagine + alt |
